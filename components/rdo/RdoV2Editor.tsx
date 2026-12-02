@@ -37,7 +37,10 @@ import {
 // celular (preenchimento em campo) e o desktop (correções pontuais, anexos e
 // PDF) — só muda o "casco" em volta e a barra de ações.
 
-type LeituraEdit = Omit<LeituraRdo, "valor"> & { valor: string };
+type ItemEdit = { nome: string; valor: string; nao_coletado: boolean };
+type LeituraEdit = Omit<LeituraRdo, "valor" | "itens"> & { valor: string; itens?: ItemEdit[] };
+
+const itemVazio = (): ItemEdit => ({ nome: "", valor: "", nao_coletado: false });
 
 type FotoEdit = {
   id: string;
@@ -72,12 +75,40 @@ async function comprimirImagem(file: File): Promise<Blob> {
 }
 
 function leituraParaEdit(l: LeituraRdo): LeituraEdit {
-  return { ...l, valor: l.valor === null || l.valor === undefined ? "" : String(l.valor).replace(".", ",") };
+  const { itens, ...resto } = l;
+  const base: LeituraEdit = {
+    ...resto,
+    valor: l.valor === null || l.valor === undefined ? "" : String(l.valor).replace(".", ","),
+  };
+  if (l.multiplo) {
+    base.itens = itens && itens.length > 0
+      ? itens.map((i) => ({
+          nome: i.nome,
+          valor: i.valor === null || i.valor === undefined ? "" : String(i.valor).replace(".", ","),
+          nao_coletado: i.nao_coletado,
+        }))
+      : [itemVazio()];
+  }
+  return base;
 }
 
 function leituraParaSalvar(l: LeituraEdit): LeituraRdo {
-  const n = l.nao_coletado ? null : parseNumero(l.valor);
-  return { ...l, valor: n, nao_coletado: l.nao_coletado };
+  const { itens, ...resto } = l;
+  if (l.multiplo) {
+    return {
+      ...resto,
+      valor: null,
+      nao_coletado: false,
+      itens: (itens || [])
+        .filter((i) => i.nome.trim() || i.valor.trim() || i.nao_coletado)
+        .map((i) => ({
+          nome: i.nome.trim(),
+          valor: i.nao_coletado ? null : parseNumero(i.valor),
+          nao_coletado: i.nao_coletado,
+        })),
+    };
+  }
+  return { ...resto, valor: l.nao_coletado ? null : parseNumero(l.valor), nao_coletado: l.nao_coletado };
 }
 
 function normalizarAtividade(a: any): AtividadeDia {
@@ -223,6 +254,25 @@ export default function RdoV2Editor({
   const updLeitura = (id: string, patch: Partial<LeituraEdit>) =>
     setLeituras((prev) => prev.map((l) => (l.instrumento_id === id ? { ...l, ...patch } : l)));
 
+  const updItem = (id: string, idx: number, patch: Partial<ItemEdit>) =>
+    setLeituras((prev) =>
+      prev.map((l) =>
+        l.instrumento_id === id ? { ...l, itens: (l.itens || []).map((it, i) => (i === idx ? { ...it, ...patch } : it)) } : l
+      )
+    );
+
+  const addItem = (id: string) =>
+    setLeituras((prev) => prev.map((l) => (l.instrumento_id === id ? { ...l, itens: [...(l.itens || []), itemVazio()] } : l)));
+
+  const removeItem = (id: string, idx: number) =>
+    setLeituras((prev) =>
+      prev.map((l) => {
+        if (l.instrumento_id !== id) return l;
+        const next = (l.itens || []).filter((_, i) => i !== idx);
+        return { ...l, itens: next.length > 0 ? next : [itemVazio()] };
+      })
+    );
+
   const updFixa = (id: string, patch: Partial<AtividadeFixaRdo>) =>
     setFixas((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
 
@@ -320,8 +370,15 @@ export default function RdoV2Editor({
 
   async function finalizar() {
     const avisos: string[] = [];
-    const semValor = leituras.filter((l) => !l.nao_coletado && parseNumero(l.valor) === null);
-    if (semValor.length > 0) avisos.push(`${semValor.length} leitura(s) sem valor (nem "não coletado").`);
+    let semValor = 0;
+    for (const l of leituras) {
+      if (l.multiplo) {
+        const preenchidos = (l.itens || []).filter((i) => i.nome.trim() || i.valor.trim() || i.nao_coletado);
+        if (preenchidos.length === 0) semValor++;
+        else semValor += preenchidos.filter((i) => !i.nao_coletado && parseNumero(i.valor) === null).length;
+      } else if (!l.nao_coletado && parseNumero(l.valor) === null) semValor++;
+    }
+    if (semValor > 0) avisos.push(`${semValor} leitura(s) sem valor (nem "não coletado").`);
     const menores = leituras.filter((l) => resultados[l.instrumento_id]?.alerta);
     if (menores.length > 0) avisos.push(`Totalizador menor que o anterior em: ${menores.map((l) => l.nome).join(", ")}.`);
     if (avisos.length > 0 && !confirm(`${avisos.join("\n")}\n\nFinalizar mesmo assim?`)) return;
@@ -474,10 +531,64 @@ export default function RdoV2Editor({
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="text-sm font-semibold text-[#391e2a]">{l.nome}</p>
                         <p className="text-[11px] text-gray-400 text-right">
-                          {ant ? `ant.: ${formatNumero(ant.valor)} ${l.unidade} (${formatDataBr(ant.data).slice(0, 5)})` : "sem leitura anterior"}
+                          {l.multiplo ? "" : ant ? `ant.: ${formatNumero(ant.valor)} ${l.unidade} (${formatDataBr(ant.data).slice(0, 5)})` : "sem leitura anterior"}
                         </p>
                       </div>
                       {l.instrucao && <p className="text-[11px] text-amber-700 mt-0.5">{l.instrucao}</p>}
+                      {l.multiplo ? (
+                        <div className="space-y-2 mt-2">
+                          {(l.itens || []).map((it, idx, arr) => (
+                            <div key={idx} className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                value={it.nome}
+                                onChange={(e) => updItem(l.instrumento_id, idx, { nome: e.target.value })}
+                                placeholder="Bomba n°"
+                                className={`${inputCls} !w-24 shrink-0`}
+                              />
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                enterKeyHint="next"
+                                value={it.nao_coletado ? "" : it.valor}
+                                disabled={it.nao_coletado}
+                                onChange={(e) => updItem(l.instrumento_id, idx, { valor: e.target.value })}
+                                placeholder={it.nao_coletado ? "não coletado" : "0"}
+                                className={`${inputCls} !w-24 flex-1 min-w-[88px] text-right font-semibold disabled:bg-gray-50 disabled:text-gray-400`}
+                              />
+                              <span className="text-xs text-gray-500 shrink-0">{l.unidade}</span>
+                              <button
+                                type="button"
+                                onClick={() => updItem(l.instrumento_id, idx, { nao_coletado: !it.nao_coletado, valor: "" })}
+                                className={`shrink-0 text-[11px] font-bold px-2.5 py-2 rounded-lg border active:scale-95 ${
+                                  it.nao_coletado ? "bg-gray-700 text-white border-gray-700" : "bg-white text-gray-500 border-gray-200"
+                                }`}
+                              >
+                                Não coletado
+                              </button>
+                              {idx === arr.length - 1 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => addItem(l.instrumento_id)}
+                                  className="shrink-0 w-9 h-9 rounded-lg bg-[#80b02d] text-white text-lg font-bold active:scale-95"
+                                  aria-label="Adicionar bomba"
+                                >
+                                  +
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => removeItem(l.instrumento_id, idx)}
+                                  className="shrink-0 w-9 h-9 rounded-lg text-red-500 active:scale-95"
+                                  aria-label="Remover bomba"
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
                       <div className="flex items-center gap-2 mt-2">
                         <input
                           type="text"
@@ -500,6 +611,7 @@ export default function RdoV2Editor({
                           Não coletado
                         </button>
                       </div>
+                      )}
                       {res && (
                         <p className={`text-xs mt-1.5 font-medium ${res.alerta ? "text-amber-700" : "text-[#4b7a1c]"}`}>
                           {res.rotulo}: {formatNumero(res.valor)} {l.unidade}

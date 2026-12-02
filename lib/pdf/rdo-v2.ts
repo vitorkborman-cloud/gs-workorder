@@ -174,6 +174,16 @@ export async function buildRdoV2Pdf(input: {
     for (const g of agruparPorGrupo(leituras)) {
       body.push([{ content: g.grupo, colSpan: 5, styles: { fillColor: [235, 240, 225], fontStyle: "bold", textColor: BRAND_PURPLE } }]);
       for (const l of g.itens) {
+        // Instrumento com várias leituras (ex.: bombas): uma linha por item.
+        if (l.multiplo) {
+          const itens = l.itens && l.itens.length > 0 ? l.itens : [];
+          if (itens.length === 0) body.push([l.nome, "—", "—", "—", "—"]);
+          for (const it of itens) {
+            const leituraItem = it.valor === null ? (it.nao_coletado ? "Não coletado" : "—") : `${formatNumero(it.valor)} ${l.unidade}`.trim();
+            body.push([`${l.nome} — ${it.nome || "s/ identificação"}`, leituraItem, "—", "—", "—"]);
+          }
+          continue;
+        }
         const ant = anteriores[l.instrumento_id];
         const dia = calcularDia(l.tipo, l.valor, ant?.valor);
         const leitura = l.valor === null ? (l.nao_coletado ? "Não coletado" : "—") : `${formatNumero(l.valor)} ${l.unidade}`.trim();

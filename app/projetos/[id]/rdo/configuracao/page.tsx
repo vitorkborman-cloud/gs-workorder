@@ -34,7 +34,7 @@ export default function RdoConfiguracaoPage() {
   const [equipe, setEquipe] = useState<MembroEquipe[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [novoInst, setNovoInst] = useState({ grupo: "", nome: "", tipo: "instantaneo" as TipoInstrumento, unidade: "", instrucao: "" });
+  const [novoInst, setNovoInst] = useState({ grupo: "", nome: "", tipo: "instantaneo" as TipoInstrumento, unidade: "", instrucao: "", multiplo: false });
   const [novaFixa, setNovaFixa] = useState("");
   const [novoMembro, setNovoMembro] = useState("");
 
@@ -78,6 +78,7 @@ export default function RdoConfiguracaoPage() {
       tipo: novoInst.tipo,
       unidade: novoInst.unidade.trim(),
       instrucao: novoInst.instrucao.trim() || null,
+      multiplo: novoInst.multiplo,
       ordem,
       vigente_desde: hojeLocal(),
     });
@@ -195,6 +196,9 @@ export default function RdoConfiguracaoPage() {
                   <select className={inp} value={i.tipo} onChange={(e) => gravarInst(i.id, { tipo: e.target.value as TipoInstrumento })}>
                     {(Object.keys(TIPO_LABEL) as TipoInstrumento[]).map((t) => <option key={t} value={t}>{TIPO_LABEL[t]}</option>)}
                   </select>
+                  <label className="flex items-center gap-1 text-[11px] text-gray-500 mt-1 cursor-pointer" title="Permite lançar várias leituras no mesmo RDO, cada uma com identificação (ex.: bombas)">
+                    <input type="checkbox" checked={i.multiplo} onChange={(e) => gravarInst(i.id, { multiplo: e.target.checked })} /> Várias leituras
+                  </label>
                 </div>
                 <div className="col-span-1 xl:col-span-1">
                   <input className={inp} value={i.unidade} placeholder="Un."
@@ -219,12 +223,15 @@ export default function RdoConfiguracaoPage() {
           </div>
 
           <div className="grid grid-cols-2 xl:grid-cols-12 gap-2 items-start mt-4 p-3 rounded-lg bg-[#80b02d]/10 border border-[#80b02d]/30">
-            <div className="col-span-1 xl:col-span-2"><input className={inp} placeholder="Grupo (ex.: Pressão)" value={novoInst.grupo} onChange={(e) => setNovoInst({ ...novoInst, grupo: e.target.value })} /></div>
-            <div className="col-span-1 xl:col-span-2"><input className={inp} placeholder="Nome (ex.: PT-101)" value={novoInst.nome} onChange={(e) => setNovoInst({ ...novoInst, nome: e.target.value })} /></div>
+            <div className="col-span-1 xl:col-span-2"><input className={inp} placeholder="Grupo (ex.: Manômetros)" value={novoInst.grupo} onChange={(e) => setNovoInst({ ...novoInst, grupo: e.target.value })} /></div>
+            <div className="col-span-1 xl:col-span-2"><input className={inp} placeholder="Nome (ex.: PI-101)" value={novoInst.nome} onChange={(e) => setNovoInst({ ...novoInst, nome: e.target.value })} /></div>
             <div className="col-span-1 xl:col-span-2">
               <select className={inp} value={novoInst.tipo} onChange={(e) => setNovoInst({ ...novoInst, tipo: e.target.value as TipoInstrumento })}>
                 {(Object.keys(TIPO_LABEL) as TipoInstrumento[]).map((t) => <option key={t} value={t}>{TIPO_LABEL[t]}</option>)}
               </select>
+              <label className="flex items-center gap-1 text-[11px] text-gray-500 mt-1 cursor-pointer">
+                <input type="checkbox" checked={novoInst.multiplo} onChange={(e) => setNovoInst({ ...novoInst, multiplo: e.target.checked })} /> Várias leituras
+              </label>
             </div>
             <div className="col-span-1 xl:col-span-1"><input className={inp} placeholder="Un." value={novoInst.unidade} onChange={(e) => setNovoInst({ ...novoInst, unidade: e.target.value })} /></div>
             <div className="col-span-2 xl:col-span-3"><input className={inp} placeholder="Instrução (opcional)" value={novoInst.instrucao} onChange={(e) => setNovoInst({ ...novoInst, instrucao: e.target.value })} /></div>

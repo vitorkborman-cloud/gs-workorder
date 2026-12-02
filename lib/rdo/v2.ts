@@ -22,6 +22,8 @@ export type Instrumento = {
   ordem: number;
   ativo: boolean;
   vigente_desde: string;
+  /** Aceita várias leituras no mesmo RDO, cada uma com identificação (ex.: bombas). */
+  multiplo: boolean;
 };
 
 export type AtividadeFixaCfg = { id: string; project_id: string; nome: string; ordem: number; ativo: boolean };
@@ -37,7 +39,12 @@ export type LeituraRdo = {
   instrucao?: string | null;
   valor: number | null;
   nao_coletado: boolean;
+  /** Só em instrumento `multiplo`: uma leitura por item (ex.: "Bomba 1"). */
+  multiplo?: boolean;
+  itens?: ItemLeitura[];
 };
+
+export type ItemLeitura = { nome: string; valor: number | null; nao_coletado: boolean };
 
 export type AtividadeFixaRdo = { id: string; nome: string; realizado: boolean; obs: string };
 
@@ -192,7 +199,7 @@ export function sincronizarLeituras(
   const ordenados = [...instrumentos].sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
   for (const inst of ordenados) {
     const atual = porId.get(inst.id);
-    const preenchida = !!atual && (atual.valor !== null || atual.nao_coletado);
+    const preenchida = !!atual && leituraPreenchida(atual);
     const deveAparecer = inst.ativo && (!dataRdo || inst.vigente_desde <= dataRdo);
     if (!deveAparecer && !preenchida) continue;
     resultado.push({
@@ -204,14 +211,22 @@ export function sincronizarLeituras(
       instrucao: inst.instrucao,
       valor: atual?.valor ?? null,
       nao_coletado: atual?.nao_coletado ?? false,
+      multiplo: inst.multiplo,
+      itens: inst.multiplo ? atual?.itens : undefined,
     });
     porId.delete(inst.id);
   }
   // Leituras de instrumentos que foram apagados do cadastro: preserva o que foi lançado.
   for (const l of porId.values()) {
-    if (l.valor !== null || l.nao_coletado) resultado.push(l);
+    if (leituraPreenchida(l)) resultado.push(l);
   }
   return resultado;
+}
+
+/** Tem algum valor lançado (ou "não coletado") — vale também pros itens de um instrumento múltiplo. */
+export function leituraPreenchida(l: Pick<LeituraRdo, "valor" | "nao_coletado" | "itens">): boolean {
+  if (l.itens && l.itens.length > 0) return l.itens.some((i) => i.valor !== null || i.nao_coletado);
+  return l.valor !== null || l.nao_coletado;
 }
 
 /** Agrupa preservando a ordem de aparição dos grupos. */
