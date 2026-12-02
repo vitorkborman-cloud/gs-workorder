@@ -29,7 +29,6 @@ import {
   type AtividadeDia,
   type AtividadeFixaRdo,
   type Instrumento,
-  type TipoInstrumento,
   type LeituraRdo,
   type Ocorrencias,
 } from "@/lib/rdo/v2";
@@ -170,9 +169,7 @@ export default function RdoV2Editor({
   // Cadastro de instrumento direto do formulário (técnico em campo).
   const [novoAberto, setNovoAberto] = useState(false);
   const [novoSalvando, setNovoSalvando] = useState(false);
-  const [novoInst, setNovoInst] = useState<{ grupo: string; nome: string; tipo: TipoInstrumento; unidade: string; instrucao: string; multiplo: boolean }>(
-    { grupo: "", nome: "", tipo: "instantaneo", unidade: "", instrucao: "", multiplo: false }
-  );
+  const [novoInst, setNovoInst] = useState({ nome: "", valor: "" });
 
   const finalizado = status === "finalizado";
 
@@ -308,12 +305,14 @@ export default function RdoV2Editor({
         .from("rdo_instrumentos")
         .insert({
           project_id: projectId,
-          grupo: novoInst.grupo.trim() || "Geral",
+          // Cadastro rápido em campo: só nome e leitura. Grupo/tipo/unidade
+          // assumem o padrão e podem ser refinados em "Configurar RDO".
+          grupo: "Outros",
           nome,
-          tipo: novoInst.tipo,
-          unidade: novoInst.unidade.trim(),
-          instrucao: novoInst.instrucao.trim() || null,
-          multiplo: novoInst.multiplo,
+          tipo: "instantaneo",
+          unidade: "",
+          instrucao: null,
+          multiplo: false,
           ordem,
           // Vale já para este RDO, mesmo que a data dele seja anterior a hoje.
           vigente_desde: data && data < hoje ? data : hoje,
@@ -334,14 +333,14 @@ export default function RdoV2Editor({
           tipo: inst.tipo,
           unidade: inst.unidade,
           instrucao: inst.instrucao,
-          valor: null,
+          valor: parseNumero(novoInst.valor),
           nao_coletado: false,
           multiplo: inst.multiplo,
         }),
       ]);
-      setNovoInst({ ...novoInst, nome: "", instrucao: "", multiplo: false });
+      setNovoInst({ nome: "", valor: "" });
       setNovoAberto(false);
-      showToast(`"${nome}" cadastrado. Vale para os próximos RDOs do projeto.`, "success");
+      showToast(`"${nome}" adicionado. Vale para os próximos RDOs do projeto.`, "success");
     } catch (err: any) {
       showToast(err?.message ?? String(err), "error");
     } finally {
@@ -700,59 +699,26 @@ export default function RdoV2Editor({
             onClick={() => setNovoAberto(true)}
             className="mt-4 w-full py-3 rounded-xl border-2 border-dashed border-gray-300 text-sm font-bold text-gray-500 active:scale-[0.98]"
           >
-            + Adicionar instrumento
+            + Adicionar equipamento
           </button>
         ) : (
           <div className="mt-4 rounded-xl border border-[#80b02d]/40 bg-[#80b02d]/5 p-3 space-y-2">
-            <p className="text-xs font-bold text-[#391e2a]">Novo instrumento (fica cadastrado para os próximos RDOs)</p>
+            <p className="text-xs font-bold text-[#391e2a]">Novo equipamento (fica cadastrado para os próximos RDOs)</p>
             <input
               type="text"
               value={novoInst.nome}
               onChange={(e) => setNovoInst({ ...novoInst, nome: e.target.value })}
-              placeholder="Nome (ex.: PI-105)"
+              placeholder="Nome do equipamento"
               className={inputCls}
             />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                list="grupos-rdo"
-                value={novoInst.grupo}
-                onChange={(e) => setNovoInst({ ...novoInst, grupo: e.target.value })}
-                placeholder="Grupo"
-                className={inputCls}
-              />
-              <datalist id="grupos-rdo">
-                {grupos.map((g) => <option key={g.grupo} value={g.grupo} />)}
-              </datalist>
-              <input
-                type="text"
-                value={novoInst.unidade}
-                onChange={(e) => setNovoInst({ ...novoInst, unidade: e.target.value })}
-                placeholder="Unidade"
-                className={inputCls}
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {([["instantaneo", "Instantâneo"], ["acumulado", "Acumulado"], ["estoque", "Estoque"]] as [TipoInstrumento, string][]).map(([t, rot]) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setNovoInst({ ...novoInst, tipo: t })}
-                  className={`py-2 rounded-lg text-xs font-bold border active:scale-95 ${
-                    novoInst.tipo === t ? "bg-[#391e2a] text-white border-[#391e2a]" : "bg-white text-gray-500 border-gray-200"
-                  }`}
-                >
-                  {rot}
-                </button>
-              ))}
-            </div>
-            <p className="text-[11px] text-gray-400">
-              Instantâneo: valor direto · Acumulado: totalizador (calcula o volume do dia) · Estoque: nível de tanque (calcula o consumo).
-            </p>
-            <label className="flex items-center gap-2 text-xs text-gray-600">
-              <input type="checkbox" checked={novoInst.multiplo} onChange={(e) => setNovoInst({ ...novoInst, multiplo: e.target.checked })} />
-              Várias leituras (ex.: uma por bomba)
-            </label>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={novoInst.valor}
+              onChange={(e) => setNovoInst({ ...novoInst, valor: e.target.value })}
+              placeholder="Leitura"
+              className={`${inputCls} text-right font-semibold`}
+            />
             <div className="flex gap-2 pt-1">
               <button
                 type="button"
