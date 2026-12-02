@@ -29,6 +29,7 @@ import {
   type AtividadeDia,
   type AtividadeFixaRdo,
   type Instrumento,
+  type TipoInstrumento,
   type LeituraRdo,
   type Ocorrencias,
 } from "@/lib/rdo/v2";
@@ -166,6 +167,13 @@ export default function RdoV2Editor({
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [outroNome, setOutroNome] = useState("");
 
+  // Cadastro de instrumento direto do formulário (técnico em campo).
+  const [novoAberto, setNovoAberto] = useState(false);
+  const [novoSalvando, setNovoSalvando] = useState(false);
+  const [novoInst, setNovoInst] = useState<{ grupo: string; nome: string; tipo: TipoInstrumento; unidade: string; instrucao: string; multiplo: boolean }>(
+    { grupo: "", nome: "", tipo: "instantaneo", unidade: "", instrucao: "", multiplo: false }
+  );
+
   const finalizado = status === "finalizado";
 
   // ── Carga ────────────────────────────────────────────────────────────────
@@ -281,6 +289,65 @@ export default function RdoV2Editor({
 
   const toggleLista = (lista: string[], nome: string) =>
     lista.includes(nome) ? lista.filter((n) => n !== nome) : [...lista, nome];
+
+  async function cadastrarInstrumento() {
+    const nome = novoInst.nome.trim();
+    if (!nome) { showToast("Informe o nome do instrumento.", "error"); return; }
+    if (leituras.some((l) => l.nome.trim().toLowerCase() === nome.toLowerCase())) {
+      showToast(`Já existe "${nome}" neste RDO.`, "error");
+      return;
+    }
+    setNovoSalvando(true);
+    try {
+      const { data: ult } = await supabase
+        .from("rdo_instrumentos").select("ordem").eq("project_id", projectId).order("ordem", { ascending: false }).limit(1);
+      const ordem = ((ult?.[0]?.ordem as number | undefined) ?? 0) + 10;
+      const d = new Date();
+      const hoje = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const { data: criado, error } = await supabase
+        .from("rdo_instrumentos")
+        .insert({
+          project_id: projectId,
+          grupo: novoInst.grupo.trim() || "Geral",
+          nome,
+          tipo: novoInst.tipo,
+          unidade: novoInst.unidade.trim(),
+          instrucao: novoInst.instrucao.trim() || null,
+          multiplo: novoInst.multiplo,
+          ordem,
+          // Vale já para este RDO, mesmo que a data dele seja anterior a hoje.
+          vigente_desde: data && data < hoje ? data : hoje,
+        })
+        .select("*")
+        .single();
+      if (error) {
+        const dup = (error as any).code === "23505";
+        throw new Error(dup ? `O instrumento "${nome}" já está cadastrado neste projeto (talvez inativo — veja Configurar RDO).` : error.message);
+      }
+      const inst = criado as Instrumento;
+      setLeituras((prev) => [
+        ...prev,
+        leituraParaEdit({
+          instrumento_id: inst.id,
+          grupo: inst.grupo,
+          nome: inst.nome,
+          tipo: inst.tipo,
+          unidade: inst.unidade,
+          instrucao: inst.instrucao,
+          valor: null,
+          nao_coletado: false,
+          multiplo: inst.multiplo,
+        }),
+      ]);
+      setNovoInst({ ...novoInst, nome: "", instrucao: "", multiplo: false });
+      setNovoAberto(false);
+      showToast(`"${nome}" cadastrado. Vale para os próximos RDOs do projeto.`, "success");
+    } catch (err: any) {
+      showToast(err?.message ?? String(err), "error");
+    } finally {
+      setNovoSalvando(false);
+    }
+  }
 
   function adicionarOutro() {
     const n = outroNome.trim();
@@ -625,6 +692,86 @@ export default function RdoV2Editor({
             </div>
           ))}
         </div>
+
+        {/* Cadastro de instrumento novo */}
+        {!novoAberto ? (
+          <button
+            type="button"
+            onClick={() => setNovoAberto(true)}
+            className="mt-4 w-full py-3 rounded-xl border-2 border-dashed border-gray-300 text-sm font-bold text-gray-500 active:scale-[0.98]"
+          >
+            + Adicionar instrumento
+          </button>
+        ) : (
+          <div className="mt-4 rounded-xl border border-[#80b02d]/40 bg-[#80b02d]/5 p-3 space-y-2">
+            <p className="text-xs font-bold text-[#391e2a]">Novo instrumento (fica cadastrado para os próximos RDOs)</p>
+            <input
+              type="text"
+              value={novoInst.nome}
+              onChange={(e) => setNovoInst({ ...novoInst, nome: e.target.value })}
+              placeholder="Nome (ex.: PI-105)"
+              className={inputCls}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                list="grupos-rdo"
+                value={novoInst.grupo}
+                onChange={(e) => setNovoInst({ ...novoInst, grupo: e.target.value })}
+                placeholder="Grupo"
+                className={inputCls}
+              />
+              <datalist id="grupos-rdo">
+                {grupos.map((g) => <option key={g.grupo} value={g.grupo} />)}
+              </datalist>
+              <input
+                type="text"
+                value={novoInst.unidade}
+                onChange={(e) => setNovoInst({ ...novoInst, unidade: e.target.value })}
+                placeholder="Unidade"
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {([["instantaneo", "Instantâneo"], ["acumulado", "Acumulado"], ["estoque", "Estoque"]] as [TipoInstrumento, string][]).map(([t, rot]) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setNovoInst({ ...novoInst, tipo: t })}
+                  className={`py-2 rounded-lg text-xs font-bold border active:scale-95 ${
+                    novoInst.tipo === t ? "bg-[#391e2a] text-white border-[#391e2a]" : "bg-white text-gray-500 border-gray-200"
+                  }`}
+                >
+                  {rot}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-gray-400">
+              Instantâneo: valor direto · Acumulado: totalizador (calcula o volume do dia) · Estoque: nível de tanque (calcula o consumo).
+            </p>
+            <label className="flex items-center gap-2 text-xs text-gray-600">
+              <input type="checkbox" checked={novoInst.multiplo} onChange={(e) => setNovoInst({ ...novoInst, multiplo: e.target.checked })} />
+              Várias leituras (ex.: uma por bomba)
+            </label>
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setNovoAberto(false)}
+                className="flex-1 py-2.5 rounded-lg border border-gray-300 text-sm font-bold text-gray-600 active:scale-95"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={cadastrarInstrumento}
+                disabled={novoSalvando}
+                className="flex-1 py-2.5 rounded-lg bg-[#80b02d] text-sm font-bold text-white active:scale-95 disabled:opacity-50"
+              >
+                {novoSalvando ? "Salvando..." : "Cadastrar"}
+              </button>
+            </div>
+          </div>
+        )}
       </Secao>
 
       {/* Atividades do dia */}
