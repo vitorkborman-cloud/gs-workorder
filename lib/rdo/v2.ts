@@ -42,6 +42,8 @@ export type LeituraRdo = {
   /** Só em instrumento `multiplo`: uma leitura por item (ex.: "Bomba 1"). */
   multiplo?: boolean;
   itens?: ItemLeitura[];
+  /** Instrumento criado só para este RDO (não existe no cadastro do projeto). */
+  avulso?: boolean;
 };
 
 export type ItemLeitura = { nome: string; valor: number | null; nao_coletado: boolean };
@@ -218,7 +220,7 @@ export function sincronizarLeituras(
   }
   // Leituras de instrumentos que foram apagados do cadastro: preserva o que foi lançado.
   for (const l of porId.values()) {
-    if (leituraPreenchida(l)) resultado.push(l);
+    if (l.avulso || leituraPreenchida(l)) resultado.push(l);
   }
   return resultado;
 }
