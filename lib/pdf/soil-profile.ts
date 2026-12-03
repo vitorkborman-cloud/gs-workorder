@@ -318,7 +318,7 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
   const CONTENT_W  = PAGE_W - PAD * 2; // 758px
 
   // Colunas do perfil
-  const C_PROF = 52;   // profundidade
+  const C_PROF = 58;   // profundidade
   const C_PERF = 170;  // perfil geológico
   const C_VOC  = 110;  // gráfico de leitura de PID/VOC (entre o perfil e a descrição)
   const C_DESC = CONTENT_W - C_PROF - C_PERF - C_VOC; // restante (~426px)
@@ -674,9 +674,11 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
      consecutivas do mesmo tipo são fundidas visualmente (profundidade e
      leitura de PID continuam com borda em toda linha, individualmente). */
   .c-prof { position: relative; width: ${C_PROF}px; flex-shrink: 0; border-right: 0.5px solid #cfc7cb; border-bottom: 0.5px solid #d8d0d4; font-size: ${F_PROF}px; color: #6e6268; font-weight: 500; line-height: 1; }
-  .c-prof-top, .c-prof-bottom { position: absolute; left: 0; right: 0; text-align: center; }
-  .c-prof-top { top: ${PAD_PROF_V}px; }
-  .c-prof-bottom { bottom: ${PAD_PROF_V}px; }
+  /* Profundidade de cima à esquerda e a de baixo à direita: em camadas finas
+     (ex.: 22.20 / 22.24) os dois números ficam lado a lado em vez de um sobre o outro. */
+  .c-prof-top, .c-prof-bottom { position: absolute; }
+  .c-prof-top { top: ${PAD_PROF_V}px; left: 4px; text-align: left; }
+  .c-prof-bottom { bottom: ${PAD_PROF_V}px; right: 4px; text-align: right; }
   .c-perf { width: ${C_PERF}px; flex-shrink: 0; border-right: 0.5px solid #cfc7cb; border-bottom: 0.5px solid #cfc7cb; }
   .c-voc  { width: ${C_VOC}px; flex-shrink: 0; border-right: 0.5px solid #cfc7cb; border-bottom: 0.5px solid #d8d0d4; }
   .c-desc { flex: 1; min-width: 0; display: flex; align-items: center; padding: ${PAD_DESC_V}px ${PAD_DESC_H}px; gap: ${GAP_DESC}px; border-bottom: 0.5px solid #d8d0d4; }
