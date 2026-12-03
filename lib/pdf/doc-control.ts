@@ -12,7 +12,7 @@ export const DOC_CONTROL = {
   rdoSimplificado: { sheq: "151", versao: 3 },
   fichaAmostragem: { sheq: "152", versao: 0 },
   excelAmostragem: { sheq: "153", versao: 0 },
-  fichaSolo:       { sheq: "154", versao: 2 },
+  fichaSolo:       { sheq: "154", versao: 3 },
   mapaGeral:       { sheq: "155", versao: 1 },
 } as const satisfies Record<string, DocControl>;
 

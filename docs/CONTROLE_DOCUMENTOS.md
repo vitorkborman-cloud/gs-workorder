@@ -23,7 +23,7 @@ não sobe a cada atualização de conteúdo.
 | RDO simplificado (formato v2)     | 151     | V 03          | `lib/pdf/rdo-v2.ts` |
 | Ficha de Amostragem (PDF)         | 152     | V 00          | `app/projetos/[id]/fisico-quimicos/page.tsx` (`gerarPDFGeral`) |
 | Excel de Amostragem               | 153     | V 00          | `app/projetos/[id]/fisico-quimicos/page.tsx` (`gerarExcelGeral`) |
-| Ficha Descritiva de Solo          | 154     | V 02          | `lib/pdf/soil-profile.ts` |
+| Ficha Descritiva de Solo          | 154     | V 03          | `lib/pdf/soil-profile.ts` |
 | Mapa Geral do Site                | 155     | V 01          | `lib/pdf/mapa-geral.ts` |
 
 (Work Orders mantém a numeração anterior, SHEQ n° 001 — fora do escopo desta
@@ -117,3 +117,15 @@ atual, com reabastecimento identificado; "não coletado" fica em branco, não
 vira zero), atividades do dia com responsáveis e status concluído/não
 concluído, e ocorrências em campo único. RDOs antigos (`formato = 'v1'`)
 continuam sendo gerados pelo layout V02, sem alteração.
+
+### 2026-12-03 — Ficha Descritiva de Solo: redesenho visual (V02 → V03)
+Mudança só de apresentação, sem alteração de dados, textura, fatiamento ou
+gráfico de PID. Tipografia da marca (Red Hat Text, servida de
+`public/fonts`) no lugar de Helvetica; margens laterais de 18 para 30 px;
+cabeçalho refeito (logo, título em caixa normal e identificação do poço em
+destaque, sem barra roxa e sem tabela de células encaixotadas); metadados em
+dois níveis (método, profundidade, NA, seção filtrante e fase livre em
+destaque; data, elaborador, cota, coordenadas, zona e diâmetros como apoio)
+sobre fundo pastel; linhas da tabela em cinza quente de 0,5 px no lugar de
+bordas escuras de 1,5 px; nomes dos tipos de solo em caixa normal (antes caixa
+alta); legenda sem cartões e rodapé com filete fino em cinza.

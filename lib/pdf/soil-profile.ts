@@ -303,12 +303,17 @@ function soloStyleSlice(tipo: string, w: number, groupH: number, offsetY: number
 
 /* ================= HTML DO PERFIL ================= */
 
+// Fontes da marca (Red Hat, licença OFL) servidas de /public/fonts. O HTML é
+// renderizado num iframe oculto e capturado com html2canvas, então o
+// @font-face precisa de URL absoluta e a captura espera document.fonts.ready.
+const FONT_BASE = `${typeof window !== "undefined" ? window.location.origin : ""}/fonts`;
+
 function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReadings: VocReading[] | undefined, logoBase64: string, rowScale: number = 1): string {
   const TILE = buildTiles();
 
   const ESCALA     = 42 * rowScale;                 // px por metro (encolhe p/ caber em 1 página)
   const PAGE_W     = 794;  // largura total da página
-  const PAD        = 18;   // padding horizontal
+  const PAD        = 30;   // padding horizontal
   const CONTENT_W  = PAGE_W - PAD * 2; // 758px
 
   // Colunas do perfil
@@ -410,6 +415,7 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
   };
 
   // Formata profundidades/metragens sempre com 2 casas decimais (ex.: "8" → "8.00")
+  const capitaliza = (t: string): string => { const x = t.trim(); return x ? x.charAt(0).toUpperCase() + x.slice(1) : x; };
   const fmt2 = (v: string | number | null | undefined): string => {
     const n = parseFloat(String(v));
     return isNaN(n) ? String(v ?? "—") : n.toFixed(2);
@@ -592,7 +598,7 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
     const textW   = Math.max(20, C_DESC - PAD_DESC_H * 2 - SWATCH - GAP_DESC);
     descOverlayHTML += `
       <div style="position:absolute;left:${PAD_DESC_H}px;top:${midY}px;width:${SWATCH}px;height:${SWATCH}px;transform:translateY(-50%);border:0.5px solid #888;border-radius:3px;${swSt}"></div>
-      <div style="position:absolute;left:${PAD_DESC_H + SWATCH + GAP_DESC}px;top:${midY}px;width:${textW}px;transform:translateY(-50%);font-size:${F_TIPO}px;font-weight:800;color:#391e2a;text-transform:uppercase;word-break:break-word;">${(g.tipo || "N/A").toUpperCase()}</div>`;
+      <div style="position:absolute;left:${PAD_DESC_H + SWATCH + GAP_DESC}px;top:${midY}px;width:${textW}px;transform:translateY(-50%);font-size:${F_TIPO}px;font-weight:700;color:#391e2a;word-break:break-word;">${capitaliza(g.tipo || "N/A")}</div>`;
   });
 
   // ── LEGENDA (solos presentes) ──────────────────────────────────────────
@@ -604,9 +610,9 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
   // dentro de uma line-height maior que o texto.
   const legendItems = uniqueTypes.map((tipo, idx) => {
     const st = soloStyle(tipo, 26, 16, idx, TILE);
-    return `<div style="position:relative;height:24px;background:white;border-radius:3px;border:0.5px solid #e0e0e0;white-space:nowrap;">
-      <span style="position:absolute;left:8px;top:4px;width:26px;height:16px;border:0.5px solid #888;border-radius:2px;${st}"></span>
-      <span style="position:absolute;left:41px;right:8px;top:-2px;line-height:24px;font-size:9px;font-weight:600;color:#333;">${tipo}</span>
+    return `<div style="position:relative;height:24px;white-space:nowrap;">
+      <span style="position:absolute;left:0;top:4px;width:26px;height:16px;border:0.5px solid #8f858b;border-radius:3px;${st}"></span>
+      <span style="position:absolute;left:35px;right:0;top:-2px;line-height:24px;font-size:9px;font-weight:500;color:#2e2a2c;">${capitaliza(tipo)}</span>
     </div>`;
   }).join("");
 
@@ -617,10 +623,15 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
   const sond  = data.nome_sondagem?.trim();
   const ident = (nom && sond) ? `${nom} / ${sond}` : nom || sond || "—";
 
-  const meta = (label: string, val: string, valColor?: string) => `
-    <div style="padding:6px 10px;border-right:1px solid #e0e0e0;border-bottom:1px solid #e0e0e0;min-width:0;">
-      <div style="font-size:7px;font-weight:700;color:#80b02d;text-transform:uppercase;letter-spacing:0.6px;">${label}</div>
-      <div style="font-size:10px;font-weight:600;color:${valColor || "#222"};margin-top:2px;">${val || "—"}</div>
+  const mainMeta = (label: string, val: string, valColor?: string) => `
+    <div style="min-width:0;">
+      <div class="m-lbl">${label}</div>
+      <div class="m-big" style="${valColor ? `color:${valColor};` : ""}">${val || "—"}</div>
+    </div>`;
+  const subMeta = (label: string, val: string) => `
+    <div style="min-width:0;">
+      <div class="m-lbl">${label}</div>
+      <div class="m-val">${val || "—"}</div>
     </div>`;
 
   const now = new Date().toLocaleString("pt-BR");
@@ -630,35 +641,34 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
 <head>
 <meta charset="UTF-8">
 <style>
+  @font-face { font-family: 'Red Hat Text'; font-weight: 400; src: url(${FONT_BASE}/RedHatText-Regular.ttf) format('truetype'); }
+  @font-face { font-family: 'Red Hat Text'; font-weight: 500; src: url(${FONT_BASE}/RedHatText-Medium.ttf) format('truetype'); }
+  @font-face { font-family: 'Red Hat Text'; font-weight: 700; src: url(${FONT_BASE}/RedHatText-Bold.ttf) format('truetype'); }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: ${PAGE_W}px; background: #fff; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #222; }
-  .page { width: ${PAGE_W}px; padding: ${PAD}px; }
+  html, body { width: ${PAGE_W}px; background: #fff; font-family: 'Red Hat Text', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #2e2a2c; }
+  .page { width: ${PAGE_W}px; padding: 30px ${PAD}px 22px; }
 
-  /* ── sheq bar ── */
-  .sheq-bar { display: flex; align-items: center; justify-content: space-between; background: #391e2a; border-radius: 4px 4px 0 0; padding: 6px 14px; border-bottom: 3px solid #80b02d; }
-  .sheq-bar-left { display: flex; align-items: center; gap: 10px; }
-  .sheq-bar-company { font-size: 9px; font-weight: 700; color: #fff; letter-spacing: 0.5px; }
-  .sheq-bar-right { text-align: right; font-size: 8px; color: #b4d278; font-weight: 600; letter-spacing: 0.5px; }
-  .sheq-bar-right span { color: rgba(255,255,255,0.5); margin: 0 5px; }
+  /* ── topo: logo, título e identificação do poço ── */
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; padding-bottom: 14px; border-bottom: 1px solid #e2dde0; margin-bottom: 14px; }
+  .top-l { display: flex; align-items: center; gap: 18px; min-width: 0; }
+  .kicker { font-size: 7.5px; font-weight: 700; letter-spacing: 2.4px; color: #80b02d; text-transform: uppercase; }
+  .top-title { font-weight: 700; font-size: 19px; line-height: 1.12; color: #391e2a; margin-top: 4px; }
+  .top-r { text-align: right; flex-shrink: 0; }
+  .top-id { font-weight: 700; font-size: 28px; line-height: 1; color: #391e2a; margin-top: 4px; }
+  .top-sheq { font-size: 7.5px; color: #9c8e95; margin-top: 5px; }
 
-  /* ── header ── */
-  .hdr { display: flex; border: 2px solid #391e2a; border-top: none; overflow: hidden; }
-  .hdr-logo { width: 130px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 10px; background: #fff; border-right: 2px solid #391e2a; }
-  .hdr-body { flex: 1; display: flex; flex-direction: column; }
-  .hdr-title { background: #391e2a; color: #fff; text-align: center; padding: 9px 12px; font-size: 13px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; border-bottom: 3px solid #80b02d; }
-  .hdr-sub { display: grid; grid-template-columns: repeat(3, 1fr); border-top: none; }
-  .hdr-cell { padding: 7px 12px; border-right: 1px solid #ddd; }
-  .hdr-cell:last-child { border-right: none; }
-  .hdr-lbl { font-size: 7.5px; font-weight: 700; color: #391e2a; text-transform: uppercase; letter-spacing: 0.5px; }
-  .hdr-val { font-size: 10.5px; font-weight: 600; margin-top: 2px; }
-
-  /* ── meta grid ── */
-  .meta { display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid #391e2a; border-top: none; border-radius: 0 0 4px 4px; margin-bottom: 10px; background: #fafafa; }
+  /* ── metadados: destaques em cima, dados de apoio embaixo ── */
+  .meta { background: #f6f2f4; border-radius: 8px; padding: 12px 16px 11px; margin-bottom: 14px; }
+  .meta-main { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1.25fr 0.8fr; gap: 0 14px; padding-bottom: 10px; margin-bottom: 9px; border-bottom: 1px solid #e2dde0; }
+  .meta-sub { display: grid; grid-template-columns: 0.9fr 1.3fr 0.9fr 1.7fr 0.7fr 1fr; gap: 0 14px; }
+  .m-lbl { font-size: 6.8px; font-weight: 700; color: #6e6268; letter-spacing: 1px; text-transform: uppercase; }
+  .m-big { font-weight: 700; font-size: 13.5px; color: #391e2a; margin-top: 3px; }
+  .m-val { font-size: 9.5px; font-weight: 500; color: #2e2a2c; margin-top: 3px; }
 
   /* ── profile table ── */
-  .ptbl { border: 2px solid #391e2a; border-radius: 4px; overflow: hidden; }
+  .ptbl { border: 1px solid #d8d0d4; border-radius: 8px; overflow: hidden; }
   .ptbl-head { display: flex; background: #391e2a; }
-  .ptbl-hcell { display: flex; align-items: center; justify-content: center; text-align: center; padding: 9px 4px; color: #fff; font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; border-right: 1px solid rgba(255,255,255,0.15); }
+  .ptbl-hcell { display: flex; align-items: center; justify-content: center; text-align: center; padding: 9px 4px; color: #fff; font-size: 7.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.1px; line-height: 1.35; border-right: 1px solid rgba(255,255,255,0.14); }
   .ptbl-hcell:last-child { border-right: none; }
   .ptbl-body { position: relative; }
   .ptbl-row { display: flex; overflow: hidden; }
@@ -667,77 +677,65 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
      poder ser suprimida seletivamente no perfil/descrição quando camadas
      consecutivas do mesmo tipo são fundidas visualmente (profundidade e
      leitura de PID continuam com borda em toda linha, individualmente). */
-  .c-prof { position: relative; width: ${C_PROF}px; flex-shrink: 0; border-right: 0.5px solid #222; border-bottom: 1.5px solid #391e2a; font-size: ${F_PROF}px; color: #555; font-weight: 600; line-height: 1; }
+  .c-prof { position: relative; width: ${C_PROF}px; flex-shrink: 0; border-right: 0.5px solid #cfc7cb; border-bottom: 0.5px solid #d8d0d4; font-size: ${F_PROF}px; color: #6e6268; font-weight: 500; line-height: 1; }
   .c-prof-top, .c-prof-bottom { position: absolute; left: 0; right: 0; text-align: center; }
   .c-prof-top { top: ${PAD_PROF_V}px; }
   .c-prof-bottom { bottom: ${PAD_PROF_V}px; }
-  .c-perf { width: ${C_PERF}px; flex-shrink: 0; border-right: 0.5px solid #222; border-bottom: 1.5px solid #391e2a; }
-  .c-voc  { width: ${C_VOC}px; flex-shrink: 0; border-right: 0.5px solid #222; border-bottom: 1.5px solid #391e2a; }
-  .c-desc { flex: 1; min-width: 0; display: flex; align-items: center; padding: ${PAD_DESC_V}px ${PAD_DESC_H}px; gap: ${GAP_DESC}px; border-bottom: 1.5px solid #391e2a; }
-  .desc-swatch { width: ${SWATCH}px; height: ${SWATCH}px; flex-shrink: 0; border: 0.5px solid #888; border-radius: 3px; }
+  .c-perf { width: ${C_PERF}px; flex-shrink: 0; border-right: 0.5px solid #cfc7cb; border-bottom: 0.5px solid #cfc7cb; }
+  .c-voc  { width: ${C_VOC}px; flex-shrink: 0; border-right: 0.5px solid #cfc7cb; border-bottom: 0.5px solid #d8d0d4; }
+  .c-desc { flex: 1; min-width: 0; display: flex; align-items: center; padding: ${PAD_DESC_V}px ${PAD_DESC_H}px; gap: ${GAP_DESC}px; border-bottom: 0.5px solid #d8d0d4; }
+  .desc-swatch { width: ${SWATCH}px; height: ${SWATCH}px; flex-shrink: 0; border: 0.5px solid #8f858b; border-radius: 3px; }
   .desc-text { flex: 1; min-width: 0; }
-  .desc-tipo { font-size: ${F_TIPO}px; font-weight: 800; color: #391e2a; text-transform: uppercase; word-break: break-word; }
-  .desc-obs  { font-size: ${F_OBS}px; color: #666; margin-top: 3px; word-break: break-word; }
+  .desc-tipo { font-size: ${F_TIPO}px; font-weight: 700; color: #391e2a; word-break: break-word; }
+  .desc-obs  { font-size: ${F_OBS}px; color: #6e6268; margin-top: 3px; word-break: break-word; }
 
   /* ── legend ── */
-  .legend { margin-top: 10px; border: 1.5px solid #391e2a; border-radius: 4px; overflow: hidden; }
-  .legend-title { line-height: 24px; background: #391e2a; color: #fff; font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; padding: 0 10px; border-bottom: 2px solid #80b02d; }
-  .legend-body { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px; background: #f5f5f5; }
+  .legend { margin-top: 14px; }
+  .legend-title { font-size: 7.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 2.4px; color: #80b02d; padding-bottom: 7px; border-bottom: 1px solid #e2dde0; }
+  .legend-body { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 16px; padding-top: 9px; }
 
   /* ── footer ── */
-  .footer { margin-top: 10px; padding-top: 7px; border-top: 2px solid #80b02d; display: flex; justify-content: space-between; align-items: flex-start; }
-  .footer-l { font-size: 7px; color: #aaa; line-height: 1.6; }
-  .footer-r { font-size: 7px; color: #aaa; text-align: right; line-height: 1.6; }
+  .footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #e2dde0; display: flex; justify-content: space-between; align-items: flex-start; }
+  .footer-l { font-size: 7px; color: #9c8e95; line-height: 1.6; }
+  .footer-r { font-size: 7px; color: #9c8e95; text-align: right; line-height: 1.6; }
 </style>
 </head>
 <body>
 <div class="page">
 
-  <!-- SHEQ HEADER BAR -->
-  <div class="sheq-bar">
-    <div class="sheq-bar-left">
-      <span class="sheq-bar-company">GreenSoil do Brasil LTDA</span>
-    </div>
-    <div class="sheq-bar-right">
-      SHEQ n° ${DOC_CONTROL.fichaSolo.sheq}<span>|</span>Versão V ${String(DOC_CONTROL.fichaSolo.versao).padStart(2, "0")}
-    </div>
-  </div>
-
-  <!-- HEADER (informações do poço) -->
-  <div class="hdr">
-    <div class="hdr-logo">
-      ${logoBase64 ? `<img src="${logoBase64}" style="max-width:105px;max-height:48px;object-fit:contain;" />` : `<span style="font-size:13px;font-weight:900;color:#391e2a;">GREENSOIL</span>`}
-    </div>
-    <div class="hdr-body">
-      <div class="hdr-title">Perfil Técnico e Descritivo de Sondagem</div>
-      <div class="hdr-sub">
-        <div class="hdr-cell">
-          <div class="hdr-lbl">Poço / Sondagem</div>
-          <div class="hdr-val">${ident}</div>
-        </div>
-        <div class="hdr-cell">
-          <div class="hdr-lbl">Método de Sondagem</div>
-          <div class="hdr-val">${data.tipo_sondagem || "—"}</div>
-        </div>
-        <div class="hdr-cell" style="border-right:none;">
-          <div class="hdr-lbl">Elaborado por</div>
-          <div class="hdr-val">GreenSoil do Brasil</div>
-        </div>
+  <!-- TOPO -->
+  <div class="top">
+    <div class="top-l">
+      ${logoBase64 ? `<img src="${logoBase64}" style="max-width:118px;max-height:44px;object-fit:contain;" />` : `<span style="font-size:14px;font-weight:700;color:#391e2a;">GreenSoil</span>`}
+      <div>
+        <div class="kicker">Ficha descritiva de solo</div>
+        <div class="top-title">Perfil técnico e descritivo de sondagem</div>
       </div>
     </div>
+    <div class="top-r">
+      <div class="kicker">Poço / Sondagem</div>
+      <div class="top-id">${ident}</div>
+      <div class="top-sheq">SHEQ n° ${DOC_CONTROL.fichaSolo.sheq} &nbsp;·&nbsp; Versão V ${String(DOC_CONTROL.fichaSolo.versao).padStart(2, "0")}</div>
+    </div>
   </div>
 
-  <!-- METADATA GRID -->
+  <!-- METADADOS -->
   <div class="meta">
-    ${meta("Data", data.data || "—")}
-    ${meta("Fase Livre", data.fase_livre ? "SIM" : "Não", data.fase_livre ? "#c0392b" : "#222")}
-    ${meta("Nível d'Água (NA)", data.nivel_agua ? fmt2(data.nivel_agua) + " m" : "—")}
-    ${meta("Profundidade Total", data.profundidade_total ? fmt2(data.profundidade_total) + " m" : "—")}
-    ${meta("Seção Filtrante", (!isNaN(filtroTopo) && !isNaN(filtroBase)) ? `${fmt2(filtroTopo)} a ${fmt2(filtroBase)} m` : "—")}
-    ${meta("Cota / Altitude", data.cota ? fmt2(data.cota) + " m" : "—")}
-    ${meta("Coordenadas UTM (X / Y)", (data.coord_x || data.coord_y) ? `${data.coord_x || "—"} / ${data.coord_y || "—"}` : "—")}
-    ${meta("Zona UTM", data.utm_zona || "—")}
-    ${meta("Ø Instalação / Sondagem", `${data.diametro_poco || "—"} / ${data.diametro_sondagem || "—"}`)}
+    <div class="meta-main">
+      ${mainMeta("Método de sondagem", data.tipo_sondagem || "—")}
+      ${mainMeta("Profundidade total", data.profundidade_total ? fmt2(data.profundidade_total) + " m" : "—")}
+      ${mainMeta("Nível d'água (NA)", data.nivel_agua ? fmt2(data.nivel_agua) + " m" : "—")}
+      ${mainMeta("Seção filtrante", (!isNaN(filtroTopo) && !isNaN(filtroBase)) ? `${fmt2(filtroTopo)} a ${fmt2(filtroBase)} m` : "—")}
+      ${mainMeta("Fase livre", data.fase_livre ? "Sim" : "Não", data.fase_livre ? "#c0392b" : undefined)}
+    </div>
+    <div class="meta-sub">
+      ${subMeta("Data", data.data || "—")}
+      ${subMeta("Elaborado por", "GreenSoil do Brasil")}
+      ${subMeta("Cota / Altitude", data.cota ? fmt2(data.cota) + " m" : "—")}
+      ${subMeta("Coordenadas UTM (X / Y)", (data.coord_x || data.coord_y) ? `${data.coord_x || "—"} / ${data.coord_y || "—"}` : "—")}
+      ${subMeta("Zona UTM", data.utm_zona || "—")}
+      ${subMeta("Ø Instalação / Sondagem", `${data.diametro_poco || "—"} / ${data.diametro_sondagem || "—"}`)}
+    </div>
   </div>
 
   <!-- PROFILE TABLE -->
@@ -811,7 +809,7 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
             ${grouped ? "" : `
             <div class="desc-swatch" style="${swatchSt}"></div>
             <div class="desc-text">
-              <div class="desc-tipo">${(l.tipo || "N/A").toUpperCase()}</div>
+              <div class="desc-tipo">${capitaliza(l.tipo || "N/A")}</div>
               ${showObs ? `<div class="desc-obs">Obs.: ${l.coloracao}</div>` : ""}
             </div>`}
           </div>
@@ -868,6 +866,7 @@ async function renderProfileToCanvas(html: string) {
   });
 
   // Aguarda imagens e fontes carregarem
+  try { await (iframe.contentDocument as any)?.fonts?.ready; } catch {}
   await new Promise(r => setTimeout(r, 800));
 
   // Ajusta altura do iframe ao conteúdo real.
