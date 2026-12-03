@@ -97,6 +97,7 @@ export type SoilDescription = {
   nivel_agua?: string | number;
   data?: string;
   fase_livre?: boolean;
+  elaborado_por?: string | null;
 };
 
 async function fetchLogoBase64(src: string): Promise<string> {
@@ -623,15 +624,10 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
   const sond  = data.nome_sondagem?.trim();
   const ident = (nom && sond) ? `${nom} / ${sond}` : nom || sond || "—";
 
-  const mainMeta = (label: string, val: string, valColor?: string) => `
-    <div style="min-width:0;">
-      <div class="m-lbl">${label}</div>
-      <div class="m-big" style="${valColor ? `color:${valColor};` : ""}">${val || "—"}</div>
-    </div>`;
-  const subMeta = (label: string, val: string) => `
-    <div style="min-width:0;">
-      <div class="m-lbl">${label}</div>
-      <div class="m-val">${val || "—"}</div>
+  const mrow = (label: string, val: string, opts?: { strong?: boolean; color?: string }) => `
+    <div class="m-row">
+      <span class="m-lbl">${label}</span>
+      <span class="m-val${opts?.strong ? " k" : ""}" style="${opts?.color ? `color:${opts.color};` : ""}">${val || "—"}</span>
     </div>`;
 
   const now = new Date().toLocaleString("pt-BR");
@@ -657,13 +653,13 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
   .top-id { font-weight: 700; font-size: 28px; line-height: 1; color: #391e2a; margin-top: 4px; }
   .top-sheq { font-size: 7.5px; color: #9c8e95; margin-top: 5px; }
 
-  /* ── metadados: destaques em cima, dados de apoio embaixo ── */
-  .meta { background: #f6f2f4; border-radius: 8px; padding: 12px 16px 11px; margin-bottom: 14px; }
-  .meta-main { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1.25fr 0.8fr; gap: 0 14px; padding-bottom: 10px; margin-bottom: 9px; border-bottom: 1px solid #e2dde0; }
-  .meta-sub { display: grid; grid-template-columns: 0.9fr 1.3fr 0.9fr 1.7fr 0.7fr 1fr; gap: 0 14px; }
-  .m-lbl { font-size: 6.8px; font-weight: 700; color: #6e6268; letter-spacing: 1px; text-transform: uppercase; }
-  .m-big { font-weight: 700; font-size: 13.5px; color: #391e2a; margin-top: 3px; }
-  .m-val { font-size: 9.5px; font-weight: 500; color: #2e2a2c; margin-top: 3px; }
+  /* ── metadados: três colunas de chave/valor com filetes finos, como bloco técnico ── */
+  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 28px; margin-bottom: 16px; }
+  .m-col { border-top: 0.5px solid #cfc7cb; }
+  .m-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 1px 5px; border-bottom: 0.5px solid #e2dde0; }
+  .m-lbl { font-size: 8px; color: #6e6268; white-space: nowrap; }
+  .m-val { font-size: 9.5px; font-weight: 500; color: #2e2a2c; text-align: right; }
+  .m-val.k { font-weight: 700; color: #391e2a; }
 
   /* ── profile table ── */
   .ptbl { border: 1px solid #d8d0d4; border-radius: 8px; overflow: hidden; }
@@ -721,20 +717,22 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
 
   <!-- METADADOS -->
   <div class="meta">
-    <div class="meta-main">
-      ${mainMeta("Método de sondagem", data.tipo_sondagem || "—")}
-      ${mainMeta("Profundidade total", data.profundidade_total ? fmt2(data.profundidade_total) + " m" : "—")}
-      ${mainMeta("Nível d'água (NA)", data.nivel_agua ? fmt2(data.nivel_agua) + " m" : "—")}
-      ${mainMeta("Seção filtrante", (!isNaN(filtroTopo) && !isNaN(filtroBase)) ? `${fmt2(filtroTopo)} a ${fmt2(filtroBase)} m` : "—")}
-      ${mainMeta("Fase livre", data.fase_livre ? "Sim" : "Não", data.fase_livre ? "#c0392b" : undefined)}
+    <div class="m-col">
+      ${mrow("Método de sondagem", data.tipo_sondagem || "—", { strong: true })}
+      ${mrow("Data", data.data || "—")}
+      ${mrow("Elaborado por", data.elaborado_por?.trim() || "GreenSoil do Brasil")}
+      ${mrow("Ø Instalação / Sondagem", `${data.diametro_poco || "—"} / ${data.diametro_sondagem || "—"}`)}
     </div>
-    <div class="meta-sub">
-      ${subMeta("Data", data.data || "—")}
-      ${subMeta("Elaborado por", "GreenSoil do Brasil")}
-      ${subMeta("Cota / Altitude", data.cota ? fmt2(data.cota) + " m" : "—")}
-      ${subMeta("Coordenadas UTM (X / Y)", (data.coord_x || data.coord_y) ? `${data.coord_x || "—"} / ${data.coord_y || "—"}` : "—")}
-      ${subMeta("Zona UTM", data.utm_zona || "—")}
-      ${subMeta("Ø Instalação / Sondagem", `${data.diametro_poco || "—"} / ${data.diametro_sondagem || "—"}`)}
+    <div class="m-col">
+      ${mrow("Profundidade total", data.profundidade_total ? fmt2(data.profundidade_total) + " m" : "—", { strong: true })}
+      ${mrow("Nível d'água (NA)", data.nivel_agua ? fmt2(data.nivel_agua) + " m" : "—", { strong: true })}
+      ${mrow("Seção filtrante", (!isNaN(filtroTopo) && !isNaN(filtroBase)) ? `${fmt2(filtroTopo)} a ${fmt2(filtroBase)} m` : "—", { strong: true })}
+      ${mrow("Fase livre", data.fase_livre ? "Sim" : "Não", data.fase_livre ? { strong: true, color: "#c0392b" } : undefined)}
+    </div>
+    <div class="m-col">
+      ${mrow("Cota / Altitude", data.cota ? fmt2(data.cota) + " m" : "—")}
+      ${mrow("Coord. UTM (X / Y)", (data.coord_x || data.coord_y) ? `${data.coord_x || "—"} / ${data.coord_y || "—"}` : "—")}
+      ${mrow("Zona UTM", data.utm_zona || "—")}
     </div>
   </div>
 

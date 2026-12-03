@@ -1,5 +1,6 @@
 "use client";
 
+import { nomeDoUsuario } from "@/lib/usuario";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../../lib/supabase";
@@ -39,10 +40,12 @@ export default function SoloListPage() {
   }
 
   async function createNew() {
+    const { data: userData } = await supabase.auth.getUser();
     const { data, error } = await supabase
       .from("soil_descriptions")
       .insert({
         project_id: projectId,
+        elaborado_por: nomeDoUsuario(userData?.user),
         finalized: false,
         nome_sondagem: "",
         nomenclatura_poco: "",

@@ -129,3 +129,11 @@ destaque; data, elaborador, cota, coordenadas, zona e diâmetros como apoio)
 sobre fundo pastel; linhas da tabela em cinza quente de 0,5 px no lugar de
 bordas escuras de 1,5 px; nomes dos tipos de solo em caixa normal (antes caixa
 alta); legenda sem cartões e rodapé com filete fino em cinza.
+
+### 2026-12-03 — Ficha Descritiva de Solo: metadados em bloco técnico e "Elaborado por" real (mantém V03)
+Ajuste dentro da mesma revisão V03 (ainda não distribuída com o layout anterior
+em uso): os metadados deixam o cartão rosado com rótulos espaçados e viram três
+colunas de chave/valor com filetes finos. O campo "Elaborado por" passa a
+mostrar o nome de quem criou o perfil (coluna `elaborado_por`, gravada na
+criação pelo app); perfis anteriores, sem esse dado, seguem mostrando
+"GreenSoil do Brasil".
