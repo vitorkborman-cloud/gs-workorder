@@ -88,53 +88,51 @@ export default function MobileRdoList() {
 
   return (
     <MobileShell
+      kicker="Relatórios"
       title="Relatório Diário de Obra"
       subtitle="Selecione para preencher"
       backHref={`/mobile/projetos/${projectId}`}
     >
-      <div className="space-y-3">
+      <div className="space-y-4 pt-1">
 
         {loading && (
-          <div className="text-center text-sm text-gray-500 mt-10">Carregando...</div>
+          <div className="text-center text-sm mt-10" style={{ color: "var(--muted-2)" }}>Carregando...</div>
         )}
 
         {!loading && rdos.length === 0 && (
-          <div className="text-center text-sm text-gray-500 mt-10">
+          <div className="text-center text-sm mt-10" style={{ color: "var(--muted-2)" }}>
             Nenhum RDO pendente. Toque abaixo para começar um novo.
           </div>
         )}
 
-        {rdos.map((rdo) => {
-          const programado = rdo.status === "programado";
-          return (
-            <button
-              key={rdo.id}
-              onClick={() => router.push(`/mobile/projetos/${projectId}/rdo/${rdo.id}`)}
-              className={`w-full text-left rounded-2xl p-4 shadow-sm transition border active:scale-[0.98] ${
-                programado ? "bg-amber-50 border-amber-300" : "bg-white border-[var(--green)]"
-              }`}
-            >
-              <div className="flex justify-between items-center gap-3">
-                <div>
-                  <p className="font-semibold text-[15px]">
-                    RDO — {formatDateBr(rdo.scheduled_date || rdo.data)}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {programado ? "Aguardando preenchimento em campo" : "Toque para continuar"}
-                  </p>
-                </div>
-                <RdoStatusBadge status={rdo.status} />
-              </div>
-            </button>
-          );
-        })}
+        {rdos.length > 0 && (
+          <div className="gsm-list">
+            {rdos.map((rdo) => {
+              const programado = rdo.status === "programado";
+              return (
+                <button
+                  key={rdo.id}
+                  onClick={() => router.push(`/mobile/projetos/${projectId}/rdo/${rdo.id}`)}
+                  className="gsm-row"
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ font: "800 17px/1.2 var(--font-display)", color: "var(--vinho)" }}>
+                      {formatDateBr(rdo.scheduled_date || rdo.data)}
+                    </p>
+                    <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>
+                      {programado ? "Aguardando preenchimento em campo" : "Toque para continuar"}
+                    </p>
+                  </div>
+                  <RdoStatusBadge status={rdo.status} />
+                  <svg width="18" height="18" fill="none" stroke="var(--muted-2)" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M9 5l7 7-7 7" /></svg>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-        <button
-          onClick={novoRdo}
-          disabled={creating}
-          className="w-full py-4 rounded-2xl border-2 border-dashed border-gray-300 text-sm font-bold text-gray-500 hover:bg-gray-50 transition active:scale-[0.98] disabled:opacity-50"
-        >
-          {creating ? "Criando..." : "+ Novo RDO (sem programação prévia)"}
+        <button onClick={novoRdo} disabled={creating} className="gs-btn primary w-full" style={{ height: 52, fontSize: 14 }}>
+          {creating ? "Criando..." : "+ Novo RDO"}
         </button>
 
       </div>

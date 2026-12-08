@@ -32,17 +32,15 @@ function formatDateBr(d: string) {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function SectionHeader({ title, subtitle, count, action }: { title: string; subtitle: string; count: number; action?: React.ReactNode }) {
+function SectionHeader({ id, title, subtitle, count, action }: { id: string; title: string; subtitle: string; count: number; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+    <div id={id} style={{ scrollMarginTop: 92 }} className="flex flex-wrap items-end justify-between gap-3 mb-4">
       <div>
-        <h2 className="text-xl font-bold text-[#391e2a] tracking-tight flex items-center gap-2">
+        <h2 style={{ font: "800 21px/1.15 var(--font-display)", color: "var(--vinho)", display: "flex", alignItems: "center", gap: 10 }}>
           {title}
-          <span className="text-xs font-bold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">
-            {count}
-          </span>
+          <span className="gs-chip">{count}</span>
         </h2>
-        <p className="text-sm text-gray-400 mt-0.5">{subtitle}</p>
+        <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>{subtitle}</p>
       </div>
       {action}
     </div>
@@ -51,11 +49,8 @@ function SectionHeader({ title, subtitle, count, action }: { title: string; subt
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <div className="flex flex-col items-center justify-center py-12 text-gray-300 gap-3">
-      <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-      </svg>
-      <p className="text-sm font-medium text-gray-400">{message}</p>
+    <div style={{ border: "1px dashed #d8d0d4", borderRadius: 14, padding: "26px 18px", textAlign: "center", fontSize: 13.5, color: "var(--muted-2)" }}>
+      {message}
     </div>
   );
 }
@@ -64,7 +59,9 @@ function DeleteBtn({ onClick }: { onClick: (e: React.MouseEvent) => void }) {
   return (
     <button
       onClick={onClick}
-      className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-white border border-red-200 text-red-400 text-xs font-bold shadow-sm hover:bg-red-500 hover:text-white hover:border-red-500 opacity-0 group-hover:opacity-100 transition-all z-10 flex items-center justify-center"
+      aria-label="Excluir"
+      className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-white border text-xs font-bold shadow-sm opacity-0 group-hover:opacity-100 transition-all z-10 flex items-center justify-center hover:bg-[#b3261e] hover:text-white hover:border-[#b3261e]"
+      style={{ borderColor: "#e8c9c5", color: "#b3261e" }}
     >
       <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
@@ -72,6 +69,25 @@ function DeleteBtn({ onClick }: { onClick: (e: React.MouseEvent) => void }) {
     </button>
   );
 }
+
+// Cartão de item (RDO, perfil, campanha...): rótulo pequeno, título, detalhe e status. Sem ícone decorativo.
+function ItemCard({ onClick, selected, kicker, title, meta, children, as: Tag = "button", href }: {
+  onClick?: () => void; selected?: boolean; kicker: string; title: string; meta?: string; children?: React.ReactNode; as?: "button" | "a"; href?: string;
+}) {
+  const cls = `gs-card gs-card-hover w-full text-left flex flex-col h-full ${selected ? "!border-[#80b02d] ring-2 ring-[#80b02d]/30" : ""}`;
+  const inner = (
+    <>
+      <span className="gs-kicker" style={{ fontSize: 10, letterSpacing: 2.4 }}>{kicker}</span>
+      <p style={{ font: "700 15px/1.3 var(--font-display)", color: "var(--vinho)", marginTop: 8, wordBreak: "break-word" }}>{title}</p>
+      {meta && <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>{meta}</p>}
+      {children && <div style={{ marginTop: "auto", paddingTop: 12 }}>{children}</div>}
+    </>
+  );
+  if (Tag === "a") return <a href={href} target="_blank" rel="noopener noreferrer" className={cls} style={{ padding: "16px 18px" }}>{inner}</a>;
+  return <button onClick={onClick} className={cls} style={{ padding: "16px 18px" }}>{inner}</button>;
+}
+
+const GRID = "grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4";
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
@@ -91,6 +107,7 @@ export default function ProjetoPage() {
   const [loading, setLoading] = useState(true);
   const [mobile, setMobile] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [projectName, setProjectName] = useState("");
 
   // ── Seleção múltipla (baixar vários RDOs/Perfis de uma vez — mesclados
   // num único PDF, ou cada um separado dentro de um .zip) ──
@@ -125,6 +142,7 @@ export default function ProjetoPage() {
       supabase.from("analytical_results").select("soil_description_id, data_coleta, campanha").eq("project_id", projectId),
     ]);
 
+    supabase.from("projects").select("name").eq("id", projectId).single().then(({ data: pj }) => { if (pj) setProjectName(pj.name); });
     if (wo) setWorkOrders(wo);
     if (docsData) setDocs(docsData);
     if (sd) setPerfis(sd);
@@ -390,334 +408,64 @@ export default function ProjetoPage() {
   if (loading) {
     return (
       <AdminShell>
-        <div className="flex items-center justify-center h-64 text-gray-400 animate-pulse">Carregando projeto...</div>
+        <div className="flex items-center justify-center h-64 animate-pulse" style={{ color: "var(--muted-2)" }}>Carregando projeto...</div>
       </AdminShell>
     );
   }
 
+  const [codigo, ...resto] = projectName.split(",");
+  const nomeProj = resto.join(",").trim();
+  const pendRdos = rdos.filter((r) => (r.status || (r.draft ? "rascunho" : "finalizado")) !== "finalizado").length;
+  const devOnline = telemetryDevices.filter((d) => d.status === "online").length;
+  const alarmesAtivos = telemetryDevices.reduce((n, d) => n + (Number(d.last_reading?.number_active_alarms) || 0), 0);
+
   return (
     <AdminShell>
-      <div className="space-y-10 max-w-7xl">
+      <div style={{ maxWidth: 1240, margin: "0 auto" }}>
 
-        {/* ── WORK ORDERS ── */}
-        <section>
-          <SectionHeader
-            title="Work Orders"
-            subtitle="Checklists de visitas e atividades de campo"
-            count={workOrders.length}
-            action={!mobile && (
-              <button
-                onClick={createWorkOrder}
-                className="flex items-center gap-2 bg-[#80b02d] hover:bg-[#6c9526] text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all hover:-translate-y-0.5"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-                Nova Work Order
-              </button>
-            )}
-          />
-          {workOrders.length === 0 ? <EmptyState message="Nenhum Work Order criado." /> : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {workOrders.map((wo) => (
-                <div key={wo.id} className="relative group">
-                  {!mobile && <DeleteBtn onClick={(e) => { e.stopPropagation(); deleteWorkOrder(wo.id, wo.title); }} />}
-                  <button
-                    onClick={() => router.push(`/work-orders/${wo.id}`)}
-                    className="w-full text-left bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group/card"
-                  >
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#80b02d]/10 flex items-center justify-center text-[#80b02d] shrink-0">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
-                      </div>
-                      <span className={`text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${wo.finalized ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
-                        {wo.finalized ? "Finalizada" : "Em andamento"}
-                      </span>
-                    </div>
-                    <p className="font-bold text-[#391e2a] text-sm leading-snug">{wo.title}</p>
-                    <p className="text-xs text-gray-400 mt-1">{new Date(wo.created_at).toLocaleDateString("pt-BR")}</p>
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        {/* ── CABEÇALHO ── */}
+        <div id="topo" className="gs-page-head">
+          <div>
+            <div className="gs-kicker">{nomeProj ? `Projeto ${codigo}` : "Projeto"}</div>
+            <h1>{nomeProj || projectName || "Projeto"}</h1>
+            <p>RDOs, perfis, amostragens e telemetria do projeto em um só lugar.</p>
+          </div>
+        </div>
 
-        <div className="border-t border-gray-100" />
+        <div className="gs-kpis" style={{ marginBottom: 34 }}>
+          <div className="gs-kpi destaque">
+            <span>RDOs</span>
+            <strong>{rdos.length}</strong>
+            <small>{pendRdos} pendente{pendRdos === 1 ? "" : "s"}</small>
+          </div>
+          <div className="gs-kpi">
+            <span>Perfis descritivos</span>
+            <strong>{perfis.length}</strong>
+            <small>finalizados</small>
+          </div>
+          <div className="gs-kpi">
+            <span>Campanhas</span>
+            <strong>{campanhasFQ.length + campanhasAnaliticas.length}</strong>
+            <small>{campanhasFQ.length} físico-químicas · {campanhasAnaliticas.length} analíticas</small>
+          </div>
+          <div className={`gs-kpi ${alarmesAtivos > 0 ? "perigo" : telemetryDevices.length && devOnline === telemetryDevices.length ? "tranquilo" : ""}`}>
+            <span>Telemetria</span>
+            <strong>{devOnline}<i>/{telemetryDevices.length}</i></strong>
+            <small>{alarmesAtivos > 0 ? `${alarmesAtivos} alarme(s) ativo(s)` : telemetryDevices.length ? "equipamentos online" : "sem equipamentos"}</small>
+          </div>
+        </div>
 
-        {/* ── FÍSICO-QUÍMICOS ── */}
-        <section>
-          <SectionHeader title="Físico-Químicos" subtitle="Amostragens de água subterrânea" count={campanhasFQ.length} />
-          {campanhasFQ.length === 0 ? <EmptyState message="Nenhuma amostragem recebida." /> : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {campanhasFQ.map((c) => (
-                <div key={c.data} className="relative group">
-                  {!mobile && <DeleteBtn onClick={(e) => { e.stopPropagation(); deleteFisicoQuimico(c.data); }} />}
-                  <button
-                    onClick={() => router.push(`/projetos/${projectId}/fisico-quimicos`)}
-                    className="w-full text-left bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
-                  >
-                    <div className="w-9 h-9 rounded-xl bg-[#2f7ea1]/10 flex items-center justify-center text-[#2f7ea1] mb-3">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>
-                    </div>
-                    <p className="font-bold text-[#391e2a] text-sm">Campanha FQ</p>
-                    <p className="text-xs text-gray-400 mt-1">{formatDateBr(c.data)}</p>
-                    <div className="mt-3 inline-flex items-center gap-1 bg-[#2f7ea1]/10 text-[#2f7ea1] text-[10px] font-bold px-2 py-1 rounded-full">
-                      {c.quantidade} {c.quantidade === 1 ? "poço" : "poços"} amostrado{c.quantidade !== 1 ? "s" : ""}
-                    </div>
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <div className="border-t border-gray-100" />
-
-        {/* ── RESULTADOS ANALÍTICOS ── */}
-        <section>
-          <SectionHeader
-            title="Resultados Analíticos"
-            subtitle="Concentração de contaminantes por ponto de amostragem"
-            count={campanhasAnaliticas.length}
-            action={
-              <button
-                onClick={() => router.push(`/projetos/${projectId}/resultados-analiticos`)}
-                className="flex items-center gap-2 bg-[#391e2a] hover:bg-[#2a161f] text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all whitespace-nowrap"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3v2m6-2v2M5 8h14M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8M5 8l1.5-3.5A2 2 0 018.34 3h7.32a2 2 0 011.84 1.5L19 8" /></svg>
-                {campanhasAnaliticas.length === 0 ? "Lançar resultados" : "Ver resultados"}
-              </button>
-            }
-          />
-          {campanhasAnaliticas.length === 0 ? <EmptyState message="Nenhum resultado analítico lançado ainda." /> : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {campanhasAnaliticas.map((c) => (
-                <button
-                  key={c.chave}
-                  onClick={() => router.push(`/projetos/${projectId}/resultados-analiticos`)}
-                  className="w-full text-left bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-[#80b02d]/10 flex items-center justify-center text-[#80b02d] mb-3">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3v2m6-2v2M5 8h14M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8M5 8l1.5-3.5A2 2 0 018.34 3h7.32a2 2 0 011.84 1.5L19 8" /></svg>
-                  </div>
-                  <p className="font-bold text-[#391e2a] text-sm truncate">{c.chave}</p>
-                  <p className="text-xs text-gray-400 mt-1">
-                    {c.quantidadePocos} {c.quantidadePocos === 1 ? "poço" : "poços"} · {c.quantidadeResultados} resultado{c.quantidadeResultados === 1 ? "" : "s"}
-                  </p>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <div className="border-t border-gray-100" />
-
-        {/* ── PERFIS DESCRITIVOS ── */}
-        <section>
-          <SectionHeader
-            title="Perfis Descritivos"
-            subtitle="Perfis estratigráficos de sondagem"
-            count={perfis.length}
-            action={
-              <div className="flex items-center gap-2">
-                {perfis.length > 0 && (
-                  <SelectionToolbar
-                    active={selectModePerfil}
-                    count={selectedPerfis.size}
-                    downloading={downloadingPerfis}
-                    downloadingZip={downloadingPerfisZip}
-                    onToggle={() => setSelectModePerfil(true)}
-                    onDownload={baixarPerfisSelecionados}
-                    onDownloadZip={baixarPerfisSelecionadosZip}
-                    onCancel={() => { setSelectModePerfil(false); setSelectedPerfis(new Set()); }}
-                  />
-                )}
-                {!selectModePerfil && (
-                  <button
-                    onClick={() => router.push(`/projetos/${projectId}/mapa`)}
-                    className="flex items-center gap-2 bg-[#391e2a] hover:bg-[#2a161f] text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" /></svg>
-                    Mapa Geral
-                  </button>
-                )}
-              </div>
-            }
-          />
-          {perfis.length === 0 ? <EmptyState message="Nenhum perfil gerado." /> : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {perfis.map((p) => {
-                const selected = selectedPerfis.has(p.id);
-                return (
-                <div key={p.id} className="relative group">
-                  {!selectModePerfil && <DeleteBtn onClick={(e) => { e.stopPropagation(); deletePerfil(p.id, p.nome_sondagem || p.nomenclatura_poco); }} />}
-                  {selectModePerfil && (
-                    <label
-                      onClick={(e) => e.stopPropagation()}
-                      className="absolute -top-2 -left-2 z-10 w-7 h-7 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        onChange={() => toggleInSet(selectedPerfis, p.id, setSelectedPerfis)}
-                        className="w-4 h-4 accent-[#80b02d]"
-                      />
-                    </label>
-                  )}
-                  <button
-                    onClick={() => selectModePerfil ? toggleInSet(selectedPerfis, p.id, setSelectedPerfis) : router.push(`/projetos/${projectId}/solo/${p.id}`)}
-                    className={`w-full text-left bg-white rounded-2xl border p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ${selected ? "border-[#80b02d] ring-2 ring-[#80b02d]/30" : "border-gray-100"}`}
-                  >
-                    <div className="w-9 h-9 rounded-xl bg-[#391e2a]/10 flex items-center justify-center text-[#391e2a] mb-3">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-                    </div>
-                    <p className="font-bold text-[#391e2a] text-sm leading-snug">
-                      {p.nomenclatura_poco || p.nome_sondagem || "Sem identificação"}
-                    </p>
-                    <p className="text-xs text-gray-400 mt-1">{new Date(p.created_at).toLocaleDateString("pt-BR")}</p>
-                  </button>
-                </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {telemetryDevices.length > 0 && (
-          <>
-            <div className="border-t border-gray-100" />
-
-            {/* ── TELEMETRIA ── */}
-            <section>
-              <div className="flex items-start justify-between gap-4 mb-4">
-                <SectionHeader
-                  title="Telemetria"
-                  subtitle="Status e leituras em tempo real dos equipamentos (HI Tecnologia)"
-                  count={telemetryDevices.length}
-                />
-                <button
-                  onClick={async () => {
-                    const { error } = await supabase.functions.invoke("test-push", { method: "POST" });
-                    if (error) alert("Erro ao enviar teste: " + error.message);
-                    else alert("Notificação de teste enviada! Verifique os celulares.");
-                  }}
-                  className="shrink-0 text-xs font-bold px-3 py-2 rounded-xl border border-orange-300 text-orange-600 hover:bg-orange-50 transition"
-                >
-                  Testar push
-                </button>
-              </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {telemetryDevices.map((dev) => (
-                  <div key={dev.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="w-9 h-9 rounded-xl bg-orange-50 flex items-center justify-center text-orange-500 shrink-0">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                        </svg>
-                      </div>
-                      <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${
-                        dev.status === "online" ? "bg-green-100 text-green-700" :
-                        dev.status === "offline" ? "bg-red-100 text-red-700" :
-                        "bg-gray-100 text-gray-500"
-                      }`}>
-                        {dev.status === "online" ? "● Online" : dev.status === "offline" ? "● Offline" : "— Sem dados"}
-                      </span>
-                    </div>
-                    <p className="font-bold text-[#391e2a] text-sm">{dev.name}</p>
-
-                    {dev.last_reading && (
-                      <div className="mt-3 space-y-1.5">
-                        {dev.last_reading.number_active_alarms > 0 && (
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 rounded-lg px-2.5 py-1.5">
-                            <span>⚠️</span>
-                            <span>{dev.last_reading.number_active_alarms} alarme{dev.last_reading.number_active_alarms > 1 ? "s" : ""} ativo{dev.last_reading.number_active_alarms > 1 ? "s" : ""}</span>
-                          </div>
-                        )}
-                        {dev.last_reading.last_activity_at && (
-                          <p className="text-[10px] text-gray-400">
-                            Última atividade: {new Date(dev.last_reading.last_activity_at).toLocaleString("pt-BR")}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {dev.last_checked_at && (
-                      <p className="text-[10px] text-gray-300 mt-2">
-                        Checado: {new Date(dev.last_checked_at).toLocaleString("pt-BR")}
-                      </p>
-                    )}
-
-                    <button
-                      onClick={() => refreshTelemetry(dev)}
-                      disabled={loadingTelemetry === dev.id}
-                      className="mt-3 w-full text-xs font-bold py-2 rounded-xl bg-[#391e2a] text-white hover:bg-[#2a161f] transition disabled:opacity-50"
-                    >
-                      {loadingTelemetry === dev.id ? "Buscando..." : "Atualizar leitura"}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
-          </>
-        )}
-
-        <div className="border-t border-gray-100" />
-
-        {/* ── DOCUMENTOS ── */}
-        <section>
-          <SectionHeader
-            title="Documentos"
-            subtitle="Arquivos disponíveis para consulta em campo"
-            count={docs.length}
-            action={
-              <label className={`flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer ${uploading ? "bg-gray-200 text-gray-400" : "bg-indigo-500 hover:bg-indigo-600 text-white hover:-translate-y-0.5"}`}>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                </svg>
-                {uploading ? "Enviando..." : "Anexar arquivo"}
-                <input type="file" className="hidden" onChange={uploadDoc} disabled={uploading} />
-              </label>
-            }
-          />
-
-          {docs.length === 0 ? (
-            <EmptyState message="Nenhum documento anexado ainda." />
-          ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {docs.map((doc) => (
-                <div key={doc.id} className="relative group">
-                  <DeleteBtn onClick={(e) => { e.stopPropagation(); deleteDoc(doc.id, doc.name); }} />
-                  <a
-                    href={doc.file_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex flex-col bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 h-full"
-                  >
-                    <div className="w-9 h-9 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-500 mb-3 shrink-0">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                    <p className="font-bold text-[#391e2a] text-sm leading-snug break-all flex-1">{doc.name}</p>
-                    <p className="text-xs text-gray-400 mt-2">
-                      {formatSize(doc.file_size)} · {new Date(doc.created_at).toLocaleDateString("pt-BR")}
-                    </p>
-                  </a>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <div className="border-t border-gray-100" />
+        <div className="space-y-12">
 
         {/* ── RDOS ── */}
         <section>
           <SectionHeader
+            id="rdos"
             title="Relatórios Diários"
             subtitle="Programados, em preenchimento e finalizados"
             count={rdos.length}
             action={!mobile && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {rdos.length > 0 && (
                   <SelectionToolbar
                     active={selectModeRdo}
@@ -731,28 +479,19 @@ export default function ProjetoPage() {
                   />
                 )}
                 {!selectModeRdo && (
-                  <button
-                    onClick={() => router.push(`/projetos/${projectId}/rdo/configuracao`)}
-                    className="flex items-center gap-2 bg-white hover:bg-gray-50 text-[#391e2a] border border-gray-200 text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                    Configurar RDO
-                  </button>
-                )}
-                {!selectModeRdo && (
-                  <button
-                    onClick={() => router.push(`/projetos/${projectId}/rdo/programar`)}
-                    className="flex items-center gap-2 bg-[#80b02d] hover:bg-[#6c9526] text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all hover:-translate-y-0.5"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-                    Programar RDO
-                  </button>
+                  <>
+                    <button onClick={() => router.push(`/projetos/${projectId}/rdo/configuracao`)} className="gs-btn">Configurar RDO</button>
+                    <button onClick={() => router.push(`/projetos/${projectId}/rdo/programar`)} className="gs-btn primary">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M12 4v16m8-8H4" /></svg>
+                      Programar RDO
+                    </button>
+                  </>
                 )}
               </div>
             )}
           />
           {rdos.length === 0 ? <EmptyState message="Nenhum RDO criado ainda." /> : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className={GRID}>
               {rdos.map((r) => {
                 const status = r.status || (r.draft ? "rascunho" : "finalizado");
                 const selected = selectedRdos.has(r.id);
@@ -764,27 +503,18 @@ export default function ProjetoPage() {
                         onClick={(e) => e.stopPropagation()}
                         className="absolute -top-2 -left-2 z-10 w-7 h-7 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center cursor-pointer"
                       >
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          onChange={() => toggleInSet(selectedRdos, r.id, setSelectedRdos)}
-                          className="w-4 h-4 accent-[#80b02d]"
-                        />
+                        <input type="checkbox" checked={selected} onChange={() => toggleInSet(selectedRdos, r.id, setSelectedRdos)} className="w-4 h-4 accent-[#80b02d]" />
                       </label>
                     )}
-                    <button
+                    <ItemCard
+                      kicker="RDO"
+                      title={formatDateBr(r.scheduled_date || r.data)}
+                      meta={`Criado em ${new Date(r.created_at).toLocaleDateString("pt-BR")}`}
+                      selected={selected}
                       onClick={() => selectModeRdo ? toggleInSet(selectedRdos, r.id, setSelectedRdos) : router.push(`/projetos/${projectId}/rdo/${r.id}`)}
-                      className={`w-full text-left bg-white rounded-2xl border p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ${selected ? "border-[#80b02d] ring-2 ring-[#80b02d]/30" : "border-gray-100"}`}
                     >
-                      <div className="w-9 h-9 rounded-xl bg-[#4b5563]/10 flex items-center justify-center text-[#4b5563] mb-3">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" /></svg>
-                      </div>
-                      <p className="font-bold text-[#391e2a] text-sm">RDO — {formatDateBr(r.scheduled_date || r.data)}</p>
-                      <p className="text-xs text-gray-400 mt-1">{new Date(r.created_at).toLocaleDateString("pt-BR")}</p>
-                      <div className="mt-3">
-                        <RdoStatusBadge status={status} />
-                      </div>
-                    </button>
+                      <RdoStatusBadge status={status} />
+                    </ItemCard>
                   </div>
                 );
               })}
@@ -792,6 +522,242 @@ export default function ProjetoPage() {
           )}
         </section>
 
+        {/* ── PERFIS DESCRITIVOS ── */}
+        <section>
+          <SectionHeader
+            id="perfis"
+            title="Perfis Descritivos"
+            subtitle="Perfis estratigráficos de sondagem"
+            count={perfis.length}
+            action={
+              <div className="flex items-center gap-2 flex-wrap">
+                {perfis.length > 0 && (
+                  <SelectionToolbar
+                    active={selectModePerfil}
+                    count={selectedPerfis.size}
+                    downloading={downloadingPerfis}
+                    downloadingZip={downloadingPerfisZip}
+                    onToggle={() => setSelectModePerfil(true)}
+                    onDownload={baixarPerfisSelecionados}
+                    onDownloadZip={baixarPerfisSelecionadosZip}
+                    onCancel={() => { setSelectModePerfil(false); setSelectedPerfis(new Set()); }}
+                  />
+                )}
+                {!selectModePerfil && (
+                  <button onClick={() => router.push(`/projetos/${projectId}/mapa`)} className="gs-btn">Mapa geral</button>
+                )}
+              </div>
+            }
+          />
+          {perfis.length === 0 ? <EmptyState message="Nenhum perfil gerado." /> : (
+            <div className={GRID}>
+              {perfis.map((pf) => {
+                const selected = selectedPerfis.has(pf.id);
+                return (
+                  <div key={pf.id} className="relative group">
+                    {!selectModePerfil && <DeleteBtn onClick={(e) => { e.stopPropagation(); deletePerfil(pf.id, pf.nome_sondagem || pf.nomenclatura_poco); }} />}
+                    {selectModePerfil && (
+                      <label
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute -top-2 -left-2 z-10 w-7 h-7 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center cursor-pointer"
+                      >
+                        <input type="checkbox" checked={selected} onChange={() => toggleInSet(selectedPerfis, pf.id, setSelectedPerfis)} className="w-4 h-4 accent-[#80b02d]" />
+                      </label>
+                    )}
+                    <ItemCard
+                      kicker="Perfil"
+                      title={pf.nomenclatura_poco || pf.nome_sondagem || "Sem identificação"}
+                      meta={new Date(pf.created_at).toLocaleDateString("pt-BR")}
+                      selected={selected}
+                      onClick={() => selectModePerfil ? toggleInSet(selectedPerfis, pf.id, setSelectedPerfis) : router.push(`/projetos/${projectId}/solo/${pf.id}`)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* ── FÍSICO-QUÍMICOS ── */}
+        <section>
+          <SectionHeader id="fq" title="Físico-Químicos" subtitle="Amostragens de água subterrânea" count={campanhasFQ.length} />
+          {campanhasFQ.length === 0 ? <EmptyState message="Nenhuma amostragem recebida." /> : (
+            <div className={GRID}>
+              {campanhasFQ.map((c) => (
+                <div key={c.data} className="relative group">
+                  {!mobile && <DeleteBtn onClick={(e) => { e.stopPropagation(); deleteFisicoQuimico(c.data); }} />}
+                  <ItemCard
+                    kicker="Campanha FQ"
+                    title={formatDateBr(c.data)}
+                    meta={`${c.quantidade} ${c.quantidade === 1 ? "poço amostrado" : "poços amostrados"}`}
+                    onClick={() => router.push(`/projetos/${projectId}/fisico-quimicos`)}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* ── RESULTADOS ANALÍTICOS ── */}
+        <section>
+          <SectionHeader
+            id="resultados"
+            title="Resultados Analíticos"
+            subtitle="Concentração de contaminantes por ponto de amostragem"
+            count={campanhasAnaliticas.length}
+            action={
+              <button onClick={() => router.push(`/projetos/${projectId}/resultados-analiticos`)} className="gs-btn primary">
+                {campanhasAnaliticas.length === 0 ? "Lançar resultados" : "Ver resultados"}
+              </button>
+            }
+          />
+          {campanhasAnaliticas.length === 0 ? <EmptyState message="Nenhum resultado analítico lançado ainda." /> : (
+            <div className={GRID}>
+              {campanhasAnaliticas.map((c) => (
+                <ItemCard
+                  key={c.chave}
+                  kicker="Campanha"
+                  title={c.chave}
+                  meta={`${c.quantidadePocos} ${c.quantidadePocos === 1 ? "poço" : "poços"} · ${c.quantidadeResultados} resultado${c.quantidadeResultados === 1 ? "" : "s"}`}
+                  onClick={() => router.push(`/projetos/${projectId}/resultados-analiticos`)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* ── TELEMETRIA ── */}
+        <section>
+          <SectionHeader
+            id="telemetria"
+            title="Telemetria"
+            subtitle="Status e leituras dos equipamentos (HI Tecnologia)"
+            count={telemetryDevices.length}
+            action={telemetryDevices.length > 0 ? (
+              <button
+                onClick={async () => {
+                  const { error } = await supabase.functions.invoke("test-push", { method: "POST" });
+                  if (error) alert("Erro ao enviar teste: " + error.message);
+                  else alert("Notificação de teste enviada! Verifique os celulares.");
+                }}
+                className="gs-btn"
+              >
+                Testar push
+              </button>
+            ) : undefined}
+          />
+          {telemetryDevices.length === 0 ? <EmptyState message="Nenhum equipamento de telemetria vinculado a este projeto." /> : (
+            <div className={GRID}>
+              {telemetryDevices.map((dev) => (
+                <div key={dev.id} className="gs-card flex flex-col" style={{ padding: "16px 18px" }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="gs-kicker" style={{ fontSize: 10, letterSpacing: 2.4 }}>Equipamento</span>
+                    <span className={`gs-chip ${dev.status === "online" ? "ok" : dev.status === "offline" ? "perigo" : ""}`}>
+                      <i className={`gs-dot ${dev.status === "online" ? "ok" : dev.status === "offline" ? "perigo" : ""}`} />
+                      {dev.status === "online" ? "Online" : dev.status === "offline" ? "Offline" : "Sem dados"}
+                    </span>
+                  </div>
+                  <p style={{ font: "700 15px/1.3 var(--font-display)", color: "var(--vinho)", marginTop: 8 }}>{dev.name}</p>
+
+                  {dev.last_reading?.number_active_alarms > 0 && (
+                    <p className="gs-chip aviso" style={{ marginTop: 10, alignSelf: "flex-start" }}>
+                      {dev.last_reading.number_active_alarms} alarme{dev.last_reading.number_active_alarms > 1 ? "s" : ""} ativo{dev.last_reading.number_active_alarms > 1 ? "s" : ""}
+                    </p>
+                  )}
+                  {dev.last_reading?.last_activity_at && (
+                    <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 10 }}>
+                      Última atividade: {new Date(dev.last_reading.last_activity_at).toLocaleString("pt-BR")}
+                    </p>
+                  )}
+                  {dev.last_checked_at && (
+                    <p style={{ fontSize: 11, color: "var(--muted-2)", marginTop: 3 }}>
+                      Checado: {new Date(dev.last_checked_at).toLocaleString("pt-BR")}
+                    </p>
+                  )}
+
+                  <button
+                    onClick={() => refreshTelemetry(dev)}
+                    disabled={loadingTelemetry === dev.id}
+                    className="gs-btn"
+                    style={{ marginTop: "auto", width: "100%", fontSize: 12.5 }}
+                  >
+                    {loadingTelemetry === dev.id ? "Buscando..." : "Atualizar leitura"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* ── DOCUMENTOS ── */}
+        <section>
+          <SectionHeader
+            id="docs"
+            title="Documentos"
+            subtitle="Arquivos disponíveis para consulta em campo"
+            count={docs.length}
+            action={
+              <label className={`gs-btn primary ${uploading ? "opacity-50" : ""}`} style={{ cursor: uploading ? "wait" : "pointer" }}>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                {uploading ? "Enviando..." : "Anexar arquivo"}
+                <input type="file" className="hidden" onChange={uploadDoc} disabled={uploading} />
+              </label>
+            }
+          />
+          {docs.length === 0 ? <EmptyState message="Nenhum documento anexado ainda." /> : (
+            <div className={GRID}>
+              {docs.map((doc) => (
+                <div key={doc.id} className="relative group">
+                  <DeleteBtn onClick={(e) => { e.stopPropagation(); deleteDoc(doc.id, doc.name); }} />
+                  <ItemCard
+                    as="a"
+                    href={doc.file_url}
+                    kicker="Arquivo"
+                    title={doc.name}
+                    meta={`${formatSize(doc.file_size)} · ${new Date(doc.created_at).toLocaleDateString("pt-BR")}`}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* ── WORK ORDERS ── */}
+        <section>
+          <SectionHeader
+            id="wo"
+            title="Work Orders"
+            subtitle="Checklists de visitas e atividades de campo"
+            count={workOrders.length}
+            action={!mobile && (
+              <button onClick={createWorkOrder} className="gs-btn">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M12 4v16m8-8H4" /></svg>
+                Nova Work Order
+              </button>
+            )}
+          />
+          {workOrders.length === 0 ? <EmptyState message="Nenhum Work Order criado." /> : (
+            <div className={GRID}>
+              {workOrders.map((wo) => (
+                <div key={wo.id} className="relative group">
+                  {!mobile && <DeleteBtn onClick={(e) => { e.stopPropagation(); deleteWorkOrder(wo.id, wo.title); }} />}
+                  <ItemCard
+                    kicker="Work Order"
+                    title={wo.title}
+                    meta={new Date(wo.created_at).toLocaleDateString("pt-BR")}
+                    onClick={() => router.push(`/work-orders/${wo.id}`)}
+                  >
+                    <span className={`gs-chip ${wo.finalized ? "ok" : "aviso"}`}>{wo.finalized ? "Finalizada" : "Em andamento"}</span>
+                  </ItemCard>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        </div>
       </div>
     </AdminShell>
   );

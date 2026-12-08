@@ -330,7 +330,7 @@ export default function RdoDetalhePage() {
       backHref={`/mobile/projetos/${projectId}/rdo`}
       actions={<RdoStatusBadge status={status} />}
     >
-      <div className="space-y-6 pb-20 bg-gray-50 -m-4 p-4 min-h-screen">
+      <div className="space-y-6 pb-20">
 
         {status === "programado" && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-700 font-medium">

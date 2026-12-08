@@ -19,7 +19,6 @@ import { statusEhConcluido } from "../../lib/rdo/v2";
 
 import AdminShell from "../../components/layout/AdminShell";
 import { Button } from "../../components/ui/button";
-import { Card, CardContent } from "../../components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -31,15 +30,21 @@ import {
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 
-// ================= ÍCONES PREMIUM =================
+// ================= ÍCONES =================
 const Icons = {
-  Plus: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>,
-  Folder: () => <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>,
-  Activity: () => <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>,
-  Check: () => <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
-  Trash: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>,
-  ArrowRight: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>,
+  Plus: () => <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M12 4v16m8-8H4" /></svg>,
+  Trash: () => <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>,
+  Arrow: () => <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M9 5l7 7-7 7" /></svg>,
 };
+
+type Dev = { project_id: string; name: string; status: string | null; last_reading: any };
+type InfoProj = { pendentes: number; rascunhos: number; programados: number; ultimo: string | null };
+
+function fmtData(d: string | null) {
+  if (!d) return "—";
+  const [y, m, day] = d.split("-");
+  return `${day}/${m}/${y}`;
+}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -51,6 +56,8 @@ export default function DashboardPage() {
   const [totalProjects, setTotalProjects] = useState(0);
   const [totalActivities, setTotalActivities] = useState(0);
   const [doneActivities, setDoneActivities] = useState(0);
+  const [devices, setDevices] = useState<Dev[]>([]);
+  const [info, setInfo] = useState<Record<string, InfoProj>>({});
   const [curveData, setCurveData] = useState<{ name: string; criadas: number; concluidas: number }[]>([]);
 
   useEffect(() => {
@@ -80,8 +87,20 @@ export default function DashboardPage() {
     // reportada.
     const { data: rdos } = await supabase
       .from("rdo_reports")
-      .select("data, atividades")
+      .select("project_id, data, status, atividades")
       .in("project_id", projectIds);
+
+    const mapa: Record<string, InfoProj> = {};
+    (rdos || []).forEach((r: any) => {
+      const m = (mapa[r.project_id] ||= { pendentes: 0, rascunhos: 0, programados: 0, ultimo: null });
+      if (r.status === "rascunho") { m.pendentes++; m.rascunhos++; }
+      else if (r.status === "programado") { m.pendentes++; m.programados++; }
+      else if (r.data && (!m.ultimo || r.data > m.ultimo)) m.ultimo = r.data;
+    });
+    setInfo(mapa);
+
+    const { data: dev } = await supabase.from("telemetry_devices").select("project_id, name, status, last_reading");
+    setDevices((dev || []) as Dev[]);
 
     const activities: { created_at: string; status: string }[] = [];
     (rdos || []).forEach((r: any) => {
@@ -124,7 +143,7 @@ export default function DashboardPage() {
       if (!a.created_at) return;
       const wk = getWeekKey(a.created_at);
       createdByWeek[wk] = (createdByWeek[wk] || 0) + 1;
-      if ((a.status || "").toLowerCase().includes("conclu")) {
+      if (statusEhConcluido(a.status)) {
         completedByWeek[wk] = (completedByWeek[wk] || 0) + 1;
       }
     });
@@ -161,242 +180,190 @@ export default function DashboardPage() {
   }
 
   const progress = totalActivities === 0 ? 0 : Math.round((doneActivities / totalActivities) * 100);
+  const online = devices.filter((d) => d.status === "online").length;
+  const offline = devices.filter((d) => d.status === "offline").length;
+  const alarmes = devices.reduce((n, d) => n + (Number(d.last_reading?.number_active_alarms) || 0), 0);
+  const pendentes = Object.values(info).reduce((n, i) => n + i.pendentes, 0);
+  const rascunhos = Object.values(info).reduce((n, i) => n + i.rascunhos, 0);
+  const programados = Object.values(info).reduce((n, i) => n + i.programados, 0);
+
+  function statusTelemetria(projectId: string) {
+    const d = devices.filter((x) => x.project_id === projectId);
+    if (d.length === 0) return { txt: "Sem equipamento", cls: "" };
+    const alarm = d.reduce((n, x) => n + (Number(x.last_reading?.number_active_alarms) || 0), 0);
+    if (d.some((x) => x.status === "offline")) return { txt: "Offline", cls: "perigo" };
+    if (alarm > 0) return { txt: `${alarm} alarme${alarm > 1 ? "s" : ""}`, cls: "perigo" };
+    if (d.every((x) => x.status === "online")) return { txt: "Online", cls: "ok" };
+    return { txt: "Sem dados", cls: "" };
+  }
 
   return (
     <AdminShell>
-      <div className="space-y-10 pb-12 max-w-7xl mx-auto px-4">
+      <div style={{ maxWidth: 1240, margin: "0 auto" }}>
 
-        {/* ================= HEADER ================= */}
-        <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        {/* CABEÇALHO */}
+        <div className="gs-page-head">
           <div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-[#391e2a]">
-              Visão Geral
-            </h1>
-            <p className="text-gray-500 font-medium mt-2">
-              Acompanhe o desempenho e o portfólio de projetos da Greensoil.
-            </p>
+            <div className="gs-kicker">Visão geral</div>
+            <h1>Projetos em operação</h1>
+            <p>Acompanhe equipamentos, relatórios diários e o andamento do portfólio.</p>
           </div>
 
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-[#80b02d] hover:bg-[#6c9526] text-white font-bold px-6 h-12 rounded-xl shadow-[0_8px_30px_rgb(128,176,45,0.3)] transition-all hover:-translate-y-1 flex items-center gap-2">
-                <Icons.Plus /> Novo Projeto
-              </Button>
+              <button className="gs-btn primary"><Icons.Plus /> Novo projeto</button>
             </DialogTrigger>
 
             <DialogContent className="rounded-3xl border-0 shadow-2xl sm:max-w-md p-8">
               <DialogHeader>
-                <DialogTitle className="text-2xl font-bold text-[#391e2a]">Criar novo projeto</DialogTitle>
+                <DialogTitle className="text-2xl font-extrabold text-[#381d2a]">Criar novo projeto</DialogTitle>
               </DialogHeader>
-              <div className="space-y-4 my-4">
-                <Label className="text-gray-500 font-bold uppercase tracking-wider text-xs">Nome do projeto</Label>
+              <div className="space-y-3 my-4">
+                <Label className="gs-kicker">Nome do projeto</Label>
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex: 40xxx, ..."
-                  className="h-12 border-gray-200 focus:border-[#80b02d] focus:ring-[#80b02d] rounded-xl bg-gray-50"
+                  placeholder="Ex: 40xxx, Nome do cliente"
+                  className="h-12 border-[#e2dde0] focus:border-[#80b02d] focus:ring-[#80b02d] rounded-xl bg-[#faf8f9]"
                 />
               </div>
               <DialogFooter>
-                <Button
-                  onClick={createProject}
-                  className="w-full bg-[#391e2a] hover:bg-[#2a161f] text-white h-12 rounded-xl font-bold text-md"
-                >
-                  Confirmar e Criar
-                </Button>
+                <button onClick={createProject} className="gs-btn primary w-full" style={{ height: 48 }}>
+                  Confirmar e criar
+                </button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
         </div>
 
-        {/* ================= CARDS KPI PREMIUM ================= */}
-        <div className="grid md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-6 duration-700">
-          
-          <Card className="border-0 shadow-sm rounded-3xl bg-white overflow-hidden relative group hover:shadow-md transition-all">
-            <CardContent className="p-8">
-              <div className="w-12 h-12 bg-purple-50 rounded-2xl flex items-center justify-center text-[#391e2a] mb-6 group-hover:scale-110 transition-transform">
-                <Icons.Folder />
-              </div>
-              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider">Projetos</p>
-              <p className="text-5xl font-black text-[#391e2a] mt-2">{totalProjects}</p>
-            </CardContent>
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#391e2a] to-purple-800 absolute bottom-0 left-0 opacity-80" />
-          </Card>
-
-          <Card className="border-0 shadow-sm rounded-3xl bg-white overflow-hidden relative group hover:shadow-md transition-all">
-            <CardContent className="p-8">
-              <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-600 mb-6 group-hover:scale-110 transition-transform">
-                <Icons.Activity />
-              </div>
-              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider">Total de Atividades</p>
-              <p className="text-5xl font-black text-gray-800 mt-2">{totalActivities}</p>
-            </CardContent>
-            <div className="h-1.5 w-full bg-gray-200 absolute bottom-0 left-0" />
-          </Card>
-
-          <Card className="border-0 shadow-sm rounded-3xl bg-white overflow-hidden relative group hover:shadow-md transition-all">
-            <CardContent className="p-8">
-              <div className="flex justify-between items-start mb-6">
-                <div className="w-12 h-12 bg-green-50 rounded-2xl flex items-center justify-center text-[#80b02d] group-hover:scale-110 transition-transform">
-                  <Icons.Check />
-                </div>
-                <div className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold">
-                  {progress}% Concluído
-                </div>
-              </div>
-              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider">Ativ. Finalizadas</p>
-              <p className="text-5xl font-black text-[#80b02d] mt-2">{doneActivities}</p>
-              
-              {/* Barra de progresso visualizada no card */}
-              <div className="w-full bg-gray-100 h-1.5 rounded-full mt-6 overflow-hidden absolute bottom-0 left-0">
-                <div className="bg-[#80b02d] h-full transition-all duration-1000" style={{ width: `${progress}%` }} />
-              </div>
-            </CardContent>
-          </Card>
-
+        {/* INDICADORES */}
+        <div className="gs-kpis">
+          <div className="gs-kpi destaque">
+            <span>Projetos</span>
+            <strong>{totalProjects}</strong>
+            <small>{totalActivities} atividades registradas nos RDOs</small>
+          </div>
+          <div className={`gs-kpi ${devices.length && online === devices.length ? "tranquilo" : offline ? "perigo" : ""}`}>
+            <span>Equipamentos online</span>
+            <strong>{online}<i>/{devices.length}</i></strong>
+            <small>{offline ? `${offline} offline` : devices.length ? "Telemetria em dia" : "Sem equipamentos"}</small>
+          </div>
+          <div className={`gs-kpi ${alarmes > 0 ? "perigo" : "tranquilo"}`}>
+            <span>Alarmes ativos</span>
+            <strong>{alarmes}</strong>
+            <small>{alarmes ? "Verifique a telemetria dos projetos" : "Nenhum alarme no momento"}</small>
+          </div>
+          <div className="gs-kpi">
+            <span>RDOs pendentes</span>
+            <strong>{pendentes}</strong>
+            <small>{rascunhos} em preenchimento · {programados} programados</small>
+          </div>
         </div>
 
-        {/* ================= GRÁFICO (CURVA S) ================= */}
-        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 animate-in fade-in slide-in-from-bottom-8 duration-700">
-          <div className="mb-8">
-            <h2 className="text-xl font-bold text-[#391e2a] flex items-center gap-2">
-              <span className="w-2 h-6 bg-[#80b02d] rounded-full inline-block"></span>
-              Curva S — Atividades Acumuladas por Semana
-            </h2>
-            <p className="text-sm text-gray-500 mt-1 ml-4">
-              Atividades reportadas vs. concluídas acumuladas semana a semana
-            </p>
+        {/* PORTFÓLIO */}
+        <section className="gs-card" style={{ overflow: "hidden", marginBottom: 26 }}>
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", padding: "18px 22px 12px" }}>
+            <h2 style={{ font: "800 18px var(--font-display)", color: "var(--vinho)" }}>Projetos</h2>
+            <span className="gs-chip">{projects.length} registros</span>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) 150px 170px 130px 56px", padding: "8px 22px", borderTop: "1px solid var(--line-2)", borderBottom: "1px solid var(--line-2)", background: "#fbf9fa" }}>
+            {["Projeto", "Telemetria", "RDOs", "Último RDO", ""].map((h) => (
+              <span key={h} className="gs-kicker" style={{ color: "var(--muted)", letterSpacing: 2, fontSize: 10 }}>{h}</span>
+            ))}
+          </div>
+
+          {projects.map((project) => {
+            const [codigo, ...resto] = String(project.name).split(",");
+            const nome = resto.join(",").trim();
+            const inf = info[project.id];
+            const tel = statusTelemetria(project.id);
+            return (
+              <div
+                key={project.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => router.push(`/projetos/${project.id}`)}
+                onKeyDown={(e) => { if (e.key === "Enter") router.push(`/projetos/${project.id}`); }}
+                className="group"
+                style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) 150px 170px 130px 56px", alignItems: "center", padding: "14px 22px", borderBottom: "1px solid var(--line-2)", cursor: "pointer", transition: "background .12s" }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "#faf6f8")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+              >
+                <div style={{ minWidth: 0, display: "flex", alignItems: "baseline", gap: 14 }}>
+                  {nome ? (
+                    <>
+                      <b style={{ font: "700 12px var(--font-sans)", letterSpacing: 1.5, color: "var(--verde-esc)", minWidth: 54 }}>{codigo}</b>
+                      <span style={{ font: "700 15.5px var(--font-display)", color: "var(--vinho)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nome}</span>
+                    </>
+                  ) : (
+                    <span style={{ font: "700 15.5px var(--font-display)", color: "var(--vinho)" }}>{project.name}</span>
+                  )}
+                </div>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--muted)" }}>
+                  <i className={`gs-dot ${tel.cls}`} />{tel.txt}
+                </span>
+                <span>
+                  {inf && inf.pendentes > 0 ? (
+                    <span className="gs-chip vinho">
+                      {inf.rascunhos > 0 ? `${inf.rascunhos} em preenchimento` : `${inf.programados} programado${inf.programados > 1 ? "s" : ""}`}
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: 13, color: "var(--muted-2)" }}>Em dia</span>
+                  )}
+                </span>
+                <span style={{ fontSize: 13, color: "var(--muted)" }}>{fmtData(inf?.ultimo ?? null)}</span>
+                <span style={{ display: "flex", justifyContent: "flex-end", gap: 6, color: "var(--muted-2)" }}>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); deleteProject(project.id, project.name); }}
+                    className="opacity-0 group-hover:opacity-100 transition-opacity"
+                    style={{ border: 0, background: "none", cursor: "pointer", color: "var(--perigo)", padding: 4 }}
+                    title="Excluir projeto"
+                    aria-label="Excluir projeto"
+                  >
+                    <Icons.Trash />
+                  </button>
+                  <Icons.Arrow />
+                </span>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* ANDAMENTO DAS ATIVIDADES (CURVA S) */}
+        <section className="gs-card" style={{ padding: "22px 24px 18px" }}>
+          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, marginBottom: 18 }}>
+            <div>
+              <div className="gs-kicker" style={{ marginBottom: 8 }}>Atividades</div>
+              <h2 style={{ font: "800 20px var(--font-display)", color: "var(--vinho)" }}>Reportadas e concluídas, semana a semana</h2>
+            </div>
+            <span className="gs-chip ok">{progress}% concluído</span>
           </div>
 
           {curveData.length <= 1 ? (
-            <div className="flex items-center justify-center h-48 text-gray-400 text-sm">
+            <div className="flex items-center justify-center h-48 text-sm" style={{ color: "var(--muted-2)" }}>
               Nenhuma atividade registrada ainda.
             </div>
           ) : (
-            <div style={{ width: "100%", height: 350 }}>
+            <div style={{ width: "100%", height: 320 }}>
               <ResponsiveContainer>
-                <LineChart data={curveData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                  <XAxis
-                    dataKey="name"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#6B7280', fontSize: 11, fontWeight: 600 }}
-                    dy={10}
-                    interval="preserveStartEnd"
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: '#6B7280', fontSize: 12 }}
-                    dx={-10}
-                    allowDecimals={false}
-                  />
+                <LineChart data={curveData} margin={{ top: 10, right: 24, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#efeaed" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#6e6268", fontSize: 11, fontWeight: 600 }} dy={10} interval="preserveStartEnd" />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#9c8e95", fontSize: 12 }} dx={-6} allowDecimals={false} />
                   <Tooltip
-                    contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', fontWeight: 'bold' }}
-                    itemStyle={{ color: '#391e2a' }}
+                    contentStyle={{ borderRadius: 12, border: "1px solid #e2dde0", boxShadow: "0 10px 25px rgba(56,29,42,0.12)", fontWeight: 600 }}
+                    itemStyle={{ color: "#381d2a" }}
                     formatter={(value: any, name: any) => [value, name]}
                   />
-                  <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
-
-                  <Line
-                    name="Reportadas (acumulado)"
-                    type="monotone"
-                    dataKey="criadas"
-                    stroke="#391e2a"
-                    strokeWidth={3}
-                    dot={{ r: 4, fill: '#391e2a', strokeWidth: 0 }}
-                    activeDot={{ r: 7, stroke: '#fff', strokeWidth: 2 }}
-                  />
-                  <Line
-                    name="Concluídas (acumulado)"
-                    type="monotone"
-                    dataKey="concluidas"
-                    stroke="#80b02d"
-                    strokeWidth={3}
-                    dot={{ r: 4, fill: '#80b02d', strokeWidth: 0 }}
-                    activeDot={{ r: 7, stroke: '#fff', strokeWidth: 2 }}
-                  />
+                  <Legend iconType="circle" wrapperStyle={{ paddingTop: 16 }} />
+                  <Line name="Reportadas (acumulado)" type="monotone" dataKey="criadas" stroke="#381d2a" strokeWidth={2.5} dot={{ r: 3, fill: "#381d2a", strokeWidth: 0 }} activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }} />
+                  <Line name="Concluídas (acumulado)" type="monotone" dataKey="concluidas" stroke="#80b02d" strokeWidth={2.5} dot={{ r: 3, fill: "#80b02d", strokeWidth: 0 }} activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           )}
-        </div>
-
-        {/* ================= PORTFÓLIO DE PROJETOS ================= */}
-        <div className="animate-in fade-in slide-in-from-bottom-10 duration-1000 pt-6">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-2xl font-bold text-[#391e2a] tracking-tight">
-              Projetos
-            </h2>
-            <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-xs font-bold">
-              {projects.length} Registros
-            </span>
-          </div>
-
-          <div className="grid md:grid-cols-3 xl:grid-cols-4 gap-5">
-            {projects.map((project) => (
-              <div key={project.id} className="relative group h-full">
-                
-                {/* BOTÃO DELETE SUTIL NO HOVER */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteProject(project.id, project.name);
-                  }}
-                  className="absolute top-3 right-3 w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center text-xs shadow-sm hover:bg-red-500 hover:text-white opacity-0 group-hover:opacity-100 transition-all z-10"
-                  title="Excluir projeto"
-                >
-                  <Icons.Trash />
-                </button>
-
-                {/* CARD DO PROJETO ESTILO "PASTA" */}
-                <button
-                  onClick={() => router.push(`/projetos/${project.id}`)}
-                  className="
-                    w-full h-full min-h-[140px]
-                    bg-white border border-gray-200
-                    text-left rounded-3xl p-6
-                    flex flex-col justify-between
-                    shadow-sm hover:shadow-xl hover:border-[#80b02d]/30
-                    hover:-translate-y-1 transition-all duration-300
-                  "
-                >
-                  <div className="bg-[#391e2a]/5 w-10 h-10 rounded-xl flex items-center justify-center text-[#391e2a] mb-4">
-                    <Icons.Folder />
-                  </div>
-                  
-                  <div>
-                    <h3 className="font-bold text-gray-800 text-base leading-tight line-clamp-2">
-                      {project.name}
-                    </h3>
-                  </div>
-
-                  <div className="mt-4 flex items-center text-xs font-bold text-[#80b02d] opacity-0 group-hover:opacity-100 transition-opacity transform -translate-x-2 group-hover:translate-x-0 duration-300">
-                    Acessar painel <span className="ml-1"><Icons.ArrowRight /></span>
-                  </div>
-                </button>
-              </div>
-            ))}
-
-            {/* CARD PARA ADICIONAR NOVO (Extra UX) */}
-            <button
-              onClick={() => setOpen(true)}
-              className="
-                w-full h-full min-h-[140px]
-                bg-transparent border-2 border-dashed border-gray-300
-                text-gray-400 rounded-3xl p-6
-                flex flex-col items-center justify-center
-                hover:border-[#80b02d] hover:text-[#80b02d] hover:bg-[#80b02d]/5
-                transition-all duration-300
-              "
-            >
-              <Icons.Plus />
-              <span className="font-bold text-sm mt-2">Criar Projeto</span>
-            </button>
-
-          </div>
-        </div>
+        </section>
 
       </div>
     </AdminShell>

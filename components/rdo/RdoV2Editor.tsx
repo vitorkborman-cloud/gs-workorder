@@ -486,8 +486,8 @@ export default function RdoV2Editor({
       <Card>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#80b02d]">{projectName}</p>
-            <p className="text-lg font-bold text-[#391e2a]">Relatório Diário de Obra</p>
+            <p className="gs-kicker">{projectName}</p>
+            <p style={{ font: "800 20px/1.2 var(--font-display)", color: "var(--vinho)", marginTop: 8 }}>Relatório Diário de Obra</p>
           </div>
           <RdoStatusBadge status={status} />
         </div>
@@ -875,12 +875,12 @@ export default function RdoV2Editor({
 
       {/* Ações */}
       {mobile ? (
-        <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm p-4 border-t shadow-lg flex gap-3 z-40 max-w-md mx-auto">
+        <div className="fixed bottom-0 left-0 right-0 backdrop-blur-md p-4 border-t flex gap-3 z-40 max-w-md mx-auto" style={{ background: "color-mix(in srgb, var(--bg) 92%, transparent)", borderColor: "var(--line)" }}>
           <button
             type="button"
             onClick={salvarRascunho}
             disabled={saving}
-            className="flex-1 py-3 rounded-xl border border-gray-300 text-sm font-bold text-gray-700 active:scale-95 disabled:opacity-50"
+            className="gs-btn flex-1" style={{ height: 48 }}
           >
             {saving ? "Salvando..." : finalizado ? "Salvar alterações" : "Salvar rascunho"}
           </button>
@@ -889,26 +889,26 @@ export default function RdoV2Editor({
               type="button"
               onClick={finalizar}
               disabled={saving}
-              className="flex-1 py-3 rounded-xl bg-[#80b02d] text-sm font-bold text-white active:scale-95 disabled:opacity-50"
+              className="gs-btn verde flex-1" style={{ height: 48 }}
             >
               Finalizar RDO
             </button>
           )}
         </div>
       ) : (
-        <div className="sticky bottom-0 -mx-1 bg-white/95 backdrop-blur-sm border-t p-4 flex gap-3 justify-end rounded-b-xl">
-          <button type="button" onClick={() => router.push(`/projetos/${projectId}`)} className="px-5 h-11 rounded-lg border border-gray-300 text-sm font-bold text-gray-600 hover:bg-gray-50">
+        <div className="sticky bottom-24 flex gap-3 justify-end rounded-2xl p-3 gs-card" style={{ boxShadow: "0 14px 30px -14px #381d2a55" }}>
+          <button type="button" onClick={() => router.push(`/projetos/${projectId}`)} className="gs-btn">
             Voltar
           </button>
-          <button type="button" onClick={salvarRascunho} disabled={saving} className="px-5 h-11 rounded-lg border border-gray-300 text-sm font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+          <button type="button" onClick={salvarRascunho} disabled={saving} className="gs-btn">
             {saving ? "Salvando..." : finalizado ? "Salvar alterações" : "Salvar rascunho"}
           </button>
           {!finalizado && (
-            <button type="button" onClick={finalizar} disabled={saving} className="px-5 h-11 rounded-lg bg-[#391e2a] text-sm font-bold text-white hover:opacity-90 disabled:opacity-50">
+            <button type="button" onClick={finalizar} disabled={saving} className="gs-btn primary">
               Finalizar
             </button>
           )}
-          <button type="button" onClick={gerarPDF} disabled={gerandoPdf || saving} className="px-6 h-11 rounded-lg bg-[#80b02d] text-sm font-bold text-white shadow hover:bg-[#6a9425] disabled:opacity-50">
+          <button type="button" onClick={gerarPDF} disabled={gerandoPdf || saving} className="gs-btn verde">
             {gerandoPdf ? "Gerando..." : "Baixar PDF"}
           </button>
         </div>
@@ -917,23 +917,23 @@ export default function RdoV2Editor({
   );
 
   return mobile
-    ? shell("Relatório Diário", <div className="bg-gray-50 -m-4 p-4 min-h-screen">{conteudo}</div>, formatDataBr(data))
+    ? shell("Relatório Diário", <div>{conteudo}</div>, formatDataBr(data))
     : shell("", <div className="max-w-3xl mx-auto p-6">{conteudo}</div>);
 }
 
 // ── Peças visuais ──────────────────────────────────────────────────────────
 
 const inputCls =
-  "w-full text-sm border border-gray-200 bg-white p-2.5 rounded-lg outline-none focus:ring-1 focus:ring-[#80b02d]";
+  "w-full text-sm border border-[#e2dde0] bg-white p-2.5 rounded-xl outline-none focus:ring-2 focus:ring-[#80b02d]/40 focus:border-[#80b02d]";
 
 function Card({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-4">{children}</div>;
+  return <div className="gs-card" style={{ padding: 18 }}>{children}</div>;
 }
 
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl bg-white border border-gray-100 shadow-sm p-4">
-      <h3 className="text-xs font-bold uppercase tracking-widest text-[#391e2a] mb-3 pb-1 border-b border-[#80b02d]/40">{titulo}</h3>
+    <section className="gs-card" style={{ padding: 18 }}>
+      <h3 className="gs-kicker" style={{ marginBottom: 14 }}>{titulo}</h3>
       {children}
     </section>
   );
@@ -942,7 +942,7 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
 function Campo({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1 block">{label}</span>
+      <span className="gs-kicker" style={{ fontSize: 10, letterSpacing: 2, color: "var(--muted)", marginBottom: 6, display: "block" }}>{label}</span>
       {children}
     </label>
   );
@@ -954,7 +954,7 @@ function Chip({ ativo, onClick, children, pequeno }: { ativo: boolean; onClick: 
       type="button"
       onClick={onClick}
       className={`rounded-full border font-semibold active:scale-95 transition ${pequeno ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs"} ${
-        ativo ? "bg-[#391e2a] text-white border-[#391e2a]" : "bg-white text-gray-500 border-gray-200"
+        ativo ? "bg-[#381d2a] text-white border-[#381d2a]" : "bg-white text-[#6e6268] border-[#e2dde0]"
       }`}
     >
       {children}
@@ -973,7 +973,7 @@ function Interruptor({
   rotulos?: [string, string] | string[];
   perigo?: boolean;
 }) {
-  const cor = ligado ? (perigo ? "bg-red-500" : "bg-[#80b02d]") : "bg-gray-300";
+  const cor = ligado ? (perigo ? "bg-[#b3261e]" : "bg-[#80b02d]") : "bg-[#d8d0d4]";
   return (
     <button
       type="button"
@@ -982,7 +982,7 @@ function Interruptor({
       onClick={() => onChange(!ligado)}
       className="flex items-center gap-2 shrink-0 active:scale-95"
     >
-      <span className={`text-xs font-bold w-8 text-right ${ligado ? (perigo ? "text-red-600" : "text-[#4b7a1c]") : "text-gray-400"}`}>
+      <span className={`text-xs font-bold w-8 text-right ${ligado ? (perigo ? "text-[#b3261e]" : "text-[#5f8a1e]") : "text-[#9c8e95]"}`}>
         {ligado ? rotulos[0] : rotulos[1]}
       </span>
       <span className={`relative inline-block w-12 h-7 rounded-full transition-colors ${cor}`}>

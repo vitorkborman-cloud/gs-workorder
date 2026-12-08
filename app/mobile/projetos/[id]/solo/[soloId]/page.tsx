@@ -146,7 +146,7 @@ export default function SoloFormPage() {
       subtitle="Registro Técnico de Sondagem"
       backHref={`/mobile/projetos/${projectId}/solo`}
     >
-      <div className="min-h-screen bg-gray-50 pb-28 -m-4 p-4">
+      <div className="pb-28">
         <div className="py-2 space-y-6 max-w-4xl mx-auto">
 
           {finalized && (
