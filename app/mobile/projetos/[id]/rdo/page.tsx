@@ -54,13 +54,13 @@ export default function MobileRdoList() {
     try {
       const d = new Date();
       const hoje = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      // RDO simplificado (formato v2): leituras e atividades fixas são
+      // RDO v3: atividades, leituras, checklist e SHEQ são
       // preenchidas pelo formulário a partir do cadastro do projeto.
       const { data, error } = await supabase
         .from("rdo_reports")
         .insert({
           project_id: projectId,
-          formato: "v2",
+          formato: "v3",
           data: hoje,
           inicio: "",
           fim: "",

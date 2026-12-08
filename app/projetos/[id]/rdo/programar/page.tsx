@@ -4,163 +4,164 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import AdminShell from "@/components/layout/AdminShell";
-import { Button } from "@/components/ui/button";
-import { STATUS_NAO_CONCLUIDO } from "@/lib/rdo/v2";
+import { nomeDoUsuario } from "@/lib/usuario";
+import type { Tarefa } from "@/lib/rdo/v3";
 
-type Planejada = { atividade: string; responsaveis: string[] };
+// Atividades pontuais (programadas antes das visitas) e pendências do projeto.
+// As pontuais aparecem no RDO a partir da data prevista; a data pode ser mudada aqui
+// a qualquer momento. As pendências nascem nos RDOs e podem ser resolvidas lá ou aqui.
 
-export default function ProgramarRdoPage() {
+const inp = "w-full text-sm border border-[#e2dde0] p-2.5 rounded-lg outline-none focus:ring-1 focus:ring-[#80b02d] bg-white";
+
+function dataBr(d: string | null) {
+  if (!d) return "sem data";
+  const [y, m, dia] = d.split("-");
+  return `${dia}/${m}/${y}`;
+}
+
+export default function ProgramarAtividadesPage() {
   const params = useParams();
   const router = useRouter();
   const projectId = params.id as string;
 
   const [projectName, setProjectName] = useState("");
-  const [equipe, setEquipe] = useState<string[]>([]);
-  const [scheduledDate, setScheduledDate] = useState("");
-  const [atividades, setAtividades] = useState<Planejada[]>([{ atividade: "", responsaveis: [] }]);
-  const [saving, setSaving] = useState(false);
+  const [tarefas, setTarefas] = useState<Tarefa[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [usuario, setUsuario] = useState("");
+  const [novo, setNovo] = useState({ titulo: "", data: "", descricao: "" });
+  const [novaPend, setNovaPend] = useState("");
 
-  useEffect(() => {
-    supabase.from("projects").select("name").eq("id", projectId).single()
-      .then(({ data }) => { if (data) setProjectName(data.name); });
-    supabase.from("rdo_equipe").select("nome").eq("project_id", projectId).eq("ativo", true).order("nome")
-      .then(({ data }) => setEquipe((data || []).map((e: any) => e.nome)));
-  }, [projectId]);
+  useEffect(() => { carregar(); }, [projectId]);
 
-  const upd = (idx: number, patch: Partial<Planejada>) =>
-    setAtividades((prev) => prev.map((a, i) => (i === idx ? { ...a, ...patch } : a)));
-
-  async function salvar() {
-    if (!scheduledDate) { alert("Escolha a data planejada para o RDO."); return; }
-    const validas = atividades.filter((a) => a.atividade.trim());
-
-    setSaving(true);
-    try {
-      const { data: userData } = await supabase.auth.getUser();
-
-      const { error } = await supabase.from("rdo_reports").insert({
-        project_id: projectId,
-        formato: "v2",
-        data: scheduledDate,
-        inicio: "",
-        fim: "",
-        clima: [],
-        envolvidos: [],
-        atividades: validas.map((a) => ({
-          atividade: a.atividade.trim(),
-          responsaveis: a.responsaveis,
-          status: STATUS_NAO_CONCLUIDO,
-          obs: "",
-          origem: "programada",
-        })),
-        sheq: { incidente: "Não", incidenteObs: "", vazamento: "Não", vazamentoObs: "" },
-        comentarios: "",
-        fotos: [],
-        assinaturas: [],
-        draft: true,
-        status: "programado",
-        scheduled_by: userData?.user?.id ?? null,
-        scheduled_at: new Date().toISOString(),
-        scheduled_date: scheduledDate,
-      });
-
-      if (error) throw error;
-      router.push(`/projetos/${projectId}`);
-    } catch (err: any) {
-      alert("Erro ao programar RDO: " + (err?.message ?? String(err)));
-    } finally {
-      setSaving(false);
-    }
+  async function carregar() {
+    const [{ data: proj }, { data: t }, { data: u }] = await Promise.all([
+      supabase.from("projects").select("name").eq("id", projectId).single(),
+      supabase.from("rdo_tarefas").select("*").eq("project_id", projectId).order("data_prevista", { ascending: true, nullsFirst: false }).order("created_at"),
+      supabase.auth.getUser(),
+    ]);
+    setProjectName(proj?.name || "");
+    setTarefas((t || []) as Tarefa[]);
+    setUsuario(nomeDoUsuario(u?.user));
+    setLoading(false);
   }
+
+  function erro(e: any) { alert("Erro ao salvar: " + (e?.message ?? String(e))); }
+
+  async function criar(tipo: "pontual" | "pendencia", titulo: string, data: string, descricao: string) {
+    const t = titulo.trim();
+    if (!t) { alert("Informe o título."); return false; }
+    const { error } = await supabase.from("rdo_tarefas").insert({
+      project_id: projectId, tipo, titulo: t, descricao: descricao.trim() || null, data_prevista: data || null, created_by: usuario,
+    });
+    if (error) { erro(error); return false; }
+    await carregar();
+    return true;
+  }
+
+  async function atualizar(id: string, patch: Partial<Tarefa>) {
+    setTarefas((p) => p.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    const { error } = await supabase.from("rdo_tarefas").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) { erro(error); carregar(); }
+  }
+
+  async function concluir(t: Tarefa) {
+    const hoje = new Date().toISOString().slice(0, 10);
+    await atualizar(t.id, { status: "concluida", concluida_em: hoje });
+  }
+
+  async function excluir(t: Tarefa) {
+    if (!confirm(`Cancelar "${t.titulo}"? Ela deixa de aparecer nos RDOs.`)) return;
+    await atualizar(t.id, { status: "cancelada" });
+  }
+
+  if (loading) return <AdminShell><p className="p-10 animate-pulse" style={{ color: "var(--muted-2)" }}>Carregando...</p></AdminShell>;
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  const pontuaisAbertas = tarefas.filter((t) => t.tipo === "pontual" && t.status === "aberta");
+  const pendAbertas = tarefas.filter((t) => t.tipo === "pendencia" && t.status === "aberta");
+  const historico = tarefas.filter((t) => t.status !== "aberta").sort((a, b) => (b.concluida_em || b.created_at).localeCompare(a.concluida_em || a.created_at));
 
   return (
     <AdminShell>
-      <div className="max-w-3xl mx-auto p-6">
-        <div className="bg-white rounded-xl shadow-2xl overflow-hidden border border-gray-100">
-
-          <div className="bg-[#391e2a] p-8 text-white">
-            <h1 className="text-2xl font-bold tracking-tight">Programar RDO</h1>
-            <p className="text-[#80b02d] font-semibold mt-1 uppercase tracking-wider text-xs">{projectName}</p>
+      <div style={{ maxWidth: 980, margin: "0 auto" }} className="space-y-8">
+        <div className="gs-page-head">
+          <div>
+            <div className="gs-kicker">Programar atividades</div>
+            <h1>{projectName}</h1>
+            <p>Atividades pontuais para as próximas visitas e pendências em aberto.</p>
           </div>
-
-          <div className="p-8 space-y-8">
-            <div>
-              <label className="text-xs font-bold text-gray-500 mb-1 block">Data planejada</label>
-              <input
-                type="date"
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="w-64 text-sm border p-2 rounded outline-none focus:ring-1 focus:ring-[#80b02d]"
-              />
-              <p className="text-xs text-gray-400 mt-1">
-                O técnico verá este RDO como pendente de preenchimento no app mobile para essa data.
-                As leituras e atividades fixas do projeto entram automaticamente.
-              </p>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-bold text-[#391e2a] uppercase tracking-wider mb-4 border-b border-[#80b02d] inline-block pb-1">
-                Atividades Planejadas
-              </h3>
-              <div className="space-y-3">
-                {atividades.map((a, idx) => (
-                  <div key={idx} className="bg-white p-3 border rounded-md shadow-sm space-y-2">
-                    <div className="flex gap-3 items-center">
-                      <input
-                        type="text"
-                        value={a.atividade}
-                        onChange={(e) => upd(idx, { atividade: e.target.value })}
-                        className="flex-1 text-sm border p-2 rounded focus:ring-1 focus:ring-[#80b02d] outline-none"
-                        placeholder="Atividade planejada"
-                      />
-                      <button onClick={() => setAtividades(atividades.filter((_, i) => i !== idx))} className="text-red-500 hover:bg-red-50 p-2 rounded">✕</button>
-                    </div>
-                    {equipe.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {equipe.map((n) => {
-                          const on = a.responsaveis.includes(n);
-                          return (
-                            <button
-                              key={n}
-                              type="button"
-                              onClick={() => upd(idx, { responsaveis: on ? a.responsaveis.filter((x) => x !== n) : [...a.responsaveis, n] })}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${on ? "bg-[#391e2a] text-white border-[#391e2a]" : "bg-white text-gray-500 border-gray-200"}`}
-                            >
-                              {n}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                ))}
-                <button
-                  onClick={() => setAtividades([...atividades, { atividade: "", responsaveis: [] }])}
-                  className="text-xs font-bold text-[#80b02d] hover:text-[#6a9425] mt-2"
-                >
-                  + ADICIONAR ATIVIDADE
-                </button>
-              </div>
-            </div>
-
-            <div className="flex gap-3 justify-end pt-4 border-t border-gray-100">
-              <Button
-                onClick={() => router.back()}
-                className="bg-transparent border border-gray-300 text-gray-600 hover:bg-gray-50 h-11 px-5 font-bold"
-              >
-                Cancelar
-              </Button>
-              <Button
-                onClick={salvar}
-                disabled={saving}
-                className="bg-[#80b02d] hover:bg-[#6a9425] text-white h-11 px-6 font-bold shadow-lg"
-              >
-                {saving ? "PROGRAMANDO..." : "PROGRAMAR RDO"}
-              </Button>
-            </div>
-          </div>
-
+          <button onClick={() => router.push(`/projetos/${projectId}`)} className="gs-btn">Voltar ao projeto</button>
         </div>
+
+        {/* Pontuais */}
+        <section className="gs-card" style={{ padding: 24 }}>
+          <h2 style={{ font: "800 18px var(--font-display)", color: "var(--vinho)" }}>Atividades pontuais ({pontuaisAbertas.length})</h2>
+          <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Ex.: amostragem, troca de peça. Aparecem no RDO a partir da data prevista; sem data, aparecem em toda visita até serem feitas.</p>
+
+          <div className="space-y-2 mt-4">
+            {pontuaisAbertas.length === 0 && <p className="text-sm" style={{ color: "var(--muted-2)" }}>Nenhuma atividade pontual programada.</p>}
+            {pontuaisAbertas.map((t) => (
+              <div key={t.id} className="flex items-center gap-3 p-3 rounded-xl border border-[#efeaed] bg-white flex-wrap">
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <p style={{ font: "700 14px var(--font-display)", color: "var(--vinho)" }}>{t.titulo}</p>
+                  {t.descricao && <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{t.descricao}</p>}
+                </div>
+                {t.data_prevista && t.data_prevista < hoje && <span className="gs-chip aviso">Atrasada</span>}
+                <input type="date" value={t.data_prevista || ""} onChange={(e) => atualizar(t.id, { data_prevista: e.target.value || null })} className={inp} style={{ width: 160 }} title={`Prevista: ${dataBr(t.data_prevista)}`} />
+                <button onClick={() => concluir(t)} className="gs-btn" style={{ padding: "8px 12px", fontSize: 12 }}>Marcar feita</button>
+                <button onClick={() => excluir(t)} className="px-2 py-1 text-red-500 hover:bg-red-50 rounded" aria-label="Cancelar">✕</button>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2 mt-4 p-3 rounded-xl bg-[#80b02d]/10 border border-[#80b02d]/30">
+            <div className="md:col-span-5"><input className={inp} placeholder="Atividade (ex.: Amostragem de água)" value={novo.titulo} onChange={(e) => setNovo({ ...novo, titulo: e.target.value })} /></div>
+            <div className="md:col-span-3"><input type="date" className={inp} value={novo.data} onChange={(e) => setNovo({ ...novo, data: e.target.value })} /></div>
+            <div className="md:col-span-3"><input className={inp} placeholder="Detalhe (opcional)" value={novo.descricao} onChange={(e) => setNovo({ ...novo, descricao: e.target.value })} /></div>
+            <div className="md:col-span-1 flex justify-end"><button onClick={async () => { if (await criar("pontual", novo.titulo, novo.data, novo.descricao)) setNovo({ titulo: "", data: "", descricao: "" }); }} className="gs-btn verde">+</button></div>
+          </div>
+        </section>
+
+        {/* Pendências */}
+        <section className="gs-card" style={{ padding: 24 }}>
+          <h2 style={{ font: "800 18px var(--font-display)", color: "var(--vinho)" }}>Pendências em aberto ({pendAbertas.length})</h2>
+          <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Criadas nos RDOs para as próximas visitas. O técnico marca como resolvida no RDO; você também pode fechar aqui.</p>
+          <div className="space-y-2 mt-4">
+            {pendAbertas.length === 0 && <p className="text-sm" style={{ color: "var(--muted-2)" }}>Nenhuma pendência em aberto.</p>}
+            {pendAbertas.map((t) => (
+              <div key={t.id} className="flex items-center gap-3 p-3 rounded-xl border border-[#efeaed] bg-white flex-wrap">
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <p style={{ font: "700 14px var(--font-display)", color: "var(--vinho)" }}>{t.titulo}</p>
+                  <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>Desde {dataBr(t.created_at.slice(0, 10))}{t.descricao ? ` · ${t.descricao}` : ""}</p>
+                </div>
+                <button onClick={() => concluir(t)} className="gs-btn" style={{ padding: "8px 12px", fontSize: 12 }}>Marcar resolvida</button>
+                <button onClick={() => excluir(t)} className="px-2 py-1 text-red-500 hover:bg-red-50 rounded" aria-label="Cancelar">✕</button>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2 mt-4">
+            <input className={inp} placeholder="Nova pendência" value={novaPend} onChange={(e) => setNovaPend(e.target.value)} onKeyDown={async (e) => { if (e.key === "Enter" && (await criar("pendencia", novaPend, "", ""))) setNovaPend(""); }} />
+            <button onClick={async () => { if (await criar("pendencia", novaPend, "", "")) setNovaPend(""); }} className="gs-btn verde shrink-0">+ Adicionar</button>
+          </div>
+        </section>
+
+        {/* Histórico */}
+        {historico.length > 0 && (
+          <details className="gs-card" style={{ padding: 24 }}>
+            <summary className="cursor-pointer" style={{ font: "800 16px var(--font-display)", color: "var(--vinho)" }}>Histórico ({historico.length})</summary>
+            <div className="space-y-2 mt-4">
+              {historico.map((t) => (
+                <div key={t.id} className="flex items-center gap-3 p-3 rounded-xl border border-[#efeaed] bg-[#faf8f9] flex-wrap">
+                  <span className={`gs-chip ${t.status === "concluida" ? "ok" : ""}`}>{t.status === "concluida" ? "Concluída" : "Cancelada"}</span>
+                  <span className="gs-chip">{t.tipo === "pontual" ? "Pontual" : "Pendência"}</span>
+                  <p style={{ flex: 1, minWidth: 180, fontSize: 13.5, fontWeight: 600 }}>{t.titulo}</p>
+                  <span style={{ fontSize: 12, color: "var(--muted)" }}>{t.concluida_em ? dataBr(t.concluida_em) : ""}</span>
+                  <button onClick={() => atualizar(t.id, { status: "aberta", concluida_em: null })} className="text-xs font-bold text-[#6e6268] hover:underline">Reabrir</button>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
       </div>
     </AdminShell>
   );

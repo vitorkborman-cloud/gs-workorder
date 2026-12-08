@@ -21,6 +21,7 @@ não sobe a cada atualização de conteúdo.
 |----------------------------------|:-------:|:-------------:|-----------|
 | RDO (Relatório Diário de Obra)    | 151     | V 02          | `lib/pdf/rdo.ts` |
 | RDO simplificado (formato v2)     | 151     | V 03          | `lib/pdf/rdo-v2.ts` |
+| RDO v3 (atividades, leituras HMI, checklist, SHEQ) | 151 | V 04 | `lib/pdf/rdo-v3.ts` |
 | Ficha de Amostragem (PDF)         | 152     | V 00          | `app/projetos/[id]/fisico-quimicos/page.tsx` (`gerarPDFGeral`) |
 | Excel de Amostragem               | 153     | V 00          | `app/projetos/[id]/fisico-quimicos/page.tsx` (`gerarExcelGeral`) |
 | Ficha Descritiva de Solo          | 154     | V 03          | `lib/pdf/soil-profile.ts` |
@@ -137,3 +138,13 @@ colunas de chave/valor com filetes finos. O campo "Elaborado por" passa a
 mostrar o nome de quem criou o perfil (coluna `elaborado_por`, gravada na
 criação pelo app); perfis anteriores, sem esse dado, seguem mostrando
 "GreenSoil do Brasil".
+
+### 2026-12-09 — RDO v3: atividades, pendências, leituras com HMI, checklist e SHEQ (V03 → V04)
+Novo formato de RDO (`formato = 'v3'`), gerado por `lib/pdf/rdo-v3.ts`. Seções: resumo
+da visita (contagens e destaques por regra, sem IA), SHEQ (acesso, vazamentos,
+instrumentos/equipamentos quebrados, WPI e LRMA), atividades fixas / pontuais / não
+previstas, pendências (novas, resolvidas na visita e em aberto), leituras agrupadas com
+valor de campo, valor no HMI, leitura anterior e volume/consumo do dia (incluindo volume
+reposto em tanques), checklist de equipamentos e instrumentos por estado (Sim / Não /
+N/A), coletas do dia, observações, registro fotográfico das atividades (até 3 por
+atividade) e foto opcional da unidade. RDOs v1 e v2 mantêm seus layouts.

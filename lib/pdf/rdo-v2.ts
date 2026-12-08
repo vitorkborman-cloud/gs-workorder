@@ -6,6 +6,7 @@ import { buildRdoCoverBytes, formatPeriodoAbreviado } from "./cover";
 import { mergePdfSources } from "./merge";
 import { DOC_CONTROL, formatDocControl } from "./doc-control";
 import { buildRdoPdf, type RdoReport } from "./rdo";
+import { buildRdoV3Pdf } from "./rdo-v3";
 import {
   buscarAnteriores,
   calcularDia,
@@ -22,6 +23,9 @@ export async function buildRdoPdfAuto(input: {
   projectName: string;
   projectId?: string;
 }): Promise<Uint8Array> {
+  if (input.rdo?.formato === "v3") {
+    return buildRdoV3Pdf({ rdo: input.rdo, projectName: input.projectName, projectId: input.projectId ?? input.rdo.project_id });
+  }
   if (input.rdo?.formato === "v2") {
     return buildRdoV2Pdf({
       rdo: input.rdo,
