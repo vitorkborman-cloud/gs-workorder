@@ -98,7 +98,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const alarmes = devices.filter((d) => (d.last_reading?.number_active_alarms ?? 0) > 0);
   const offline = devices.filter((d) => d.status === "offline");
   const online = devices.filter((d) => d.status === "online").length;
-  const totalAlertas = alarmes.length + offline.length;
+  // Um equipamento offline E com alarme conta uma vez só.
+  const totalAlertas = new Set([...alarmes, ...offline].map((d) => d.id)).size;
 
   const mensagens = useMemo(() => {
     const m: string[] = [];
