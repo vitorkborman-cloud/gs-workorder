@@ -470,7 +470,9 @@ export default function RdoV3Editor({ projectId, rdoId, variant }: { projectId: 
             <p style={{ font: "700 14px/1.3 var(--font-display)", color: "var(--vinho)" }}>{c.nome}</p>
             {c.tag && <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>{c.tag}</p>}
           </div>
-          {completo && <span className="gs-chip ok shrink-0">Ok</span>}
+          {completo && (c.respostas.some((r) => r.valor === "nao")
+            ? <span className="gs-chip aviso shrink-0">Com “Não”</span>
+            : <span className="gs-chip ok shrink-0">Ok</span>)}
         </div>
         {c.verificacoes && <p style={{ fontSize: 11, color: "var(--muted-2)", marginTop: 6 }}>{c.verificacoes}</p>}
         <div className="space-y-2 mt-3">

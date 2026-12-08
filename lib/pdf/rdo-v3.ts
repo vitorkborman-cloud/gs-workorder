@@ -195,7 +195,15 @@ export async function buildRdoV3Pdf(input: { rdo: any; projectName: string; proj
       ["LRMA", SN[sheq.lrma] || "—"],
     ],
     columnStyles: { 1: { cellWidth: 28, halign: "center" } },
-    didParseCell: (d: any) => corSimNao(d, 1),
+    didParseCell: (d: any) => {
+      corSimNao(d, 1);
+      // Vazamentos e equipamentos quebrados: "Sim" é o ruim, "Não" é o bom.
+      if (d.section === "body" && d.column.index === 1 && (d.row.index === 1 || d.row.index === 2)) {
+        const v = String(d.cell.raw);
+        if (v === "Sim") d.cell.styles.textColor = [190, 40, 40];
+        else if (v === "Não") d.cell.styles.textColor = [0, 140, 0];
+      }
+    },
   });
   after(4);
   if (sheq.obs?.trim()) {
