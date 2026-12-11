@@ -42,3 +42,6 @@ next-env.d.ts
 
 # supabase cli
 supabase/.temp
+
+# Dados de cliente gerados pelo script do modelo 3D (não versionar)
+docs/modelo3d-brenntag/*.csv
