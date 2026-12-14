@@ -24,7 +24,7 @@ não sobe a cada atualização de conteúdo.
 | RDO v3 (atividades, leituras HMI, checklist, SHEQ) | 151 | V 04 | `lib/pdf/rdo-v3.ts` |
 | Ficha de Amostragem (PDF)         | 152     | V 00          | `app/projetos/[id]/fisico-quimicos/page.tsx` (`gerarPDFGeral`) |
 | Excel de Amostragem               | 153     | V 00          | `app/projetos/[id]/fisico-quimicos/page.tsx` (`gerarExcelGeral`) |
-| Ficha Descritiva de Solo          | 154     | V 03          | `lib/pdf/soil-profile.ts` |
+| Ficha Descritiva de Solo          | 154     | V 04          | `lib/pdf/soil-profile.ts` |
 | Mapa Geral do Site                | 155     | V 01          | `lib/pdf/mapa-geral.ts` |
 
 (Work Orders mantém a numeração anterior, SHEQ n° 001 — fora do escopo desta
@@ -148,3 +148,15 @@ valor de campo, valor no HMI, leitura anterior e volume/consumo do dia (incluind
 reposto em tanques), checklist de equipamentos e instrumentos por estado (Sim / Não /
 N/A), coletas do dia, observações, registro fotográfico das atividades (até 3 por
 atividade) e foto opcional da unidade. RDOs v1 e v2 mantêm seus layouts.
+
+### 2026-12-14 — Ficha Descritiva de Solo: variante "somente descrição litológica" (V03 → V04)
+Nova opção de geração (`somenteLitologia`) com o mesmo layout, mas sem as
+informações de instalação do poço: saem o desenho construtivo (tubo, seção
+filtrante, pré-filtro/bentonita, cabeçote), os diâmetros de instalação/sondagem
+e a seção filtrante. Ficam solo (camadas, legenda, leitura de PID), data,
+nível d'água (linha azul na coluna do perfil), profundidade total, método,
+elaborador, cota, coordenadas e fase livre. Cabeçalho passa a "Descrição
+litológica", coluna "Perfil Geológico" e rodapé "Descrição Litológica". Mesmo
+número SHEQ (154); a versão V04 vale para as duas variantes. Disponível no
+botão "PDF só litologia" do perfil e na opção "Somente descrição litológica" da
+seleção em lote da lista de Perfis Descritivos do projeto.

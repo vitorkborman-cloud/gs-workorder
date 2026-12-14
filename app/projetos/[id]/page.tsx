@@ -119,6 +119,7 @@ export default function ProjetoPage() {
   const [selectedPerfis, setSelectedPerfis] = useState<Set<string>>(new Set());
   const [downloadingPerfis, setDownloadingPerfis] = useState(false);
   const [downloadingPerfisZip, setDownloadingPerfisZip] = useState(false);
+  const [perfisSoLitologia, setPerfisSoLitologia] = useState(false);
 
   function toggleInSet(set: Set<string>, id: string, setter: (s: Set<string>) => void) {
     const next = new Set(set);
@@ -262,10 +263,10 @@ export default function ProjetoPage() {
         const { data: solo } = await supabase.from("soil_descriptions").select("*").eq("id", id).single();
         if (!solo) continue;
         const mergedLayers = mergeLayersWithVocReadings(solo.layers || [], solo.voc_readings || [], solo.profundidade_total);
-        sources.push(await buildSoilProfilePdf({ data: solo, layers: mergedLayers, vocReadings: solo.voc_readings || [] }));
+        sources.push(await buildSoilProfilePdf({ data: solo, layers: mergedLayers, vocReadings: solo.voc_readings || [], somenteLitologia: perfisSoLitologia }));
       }
       const mergedBytes = await mergePdfSources(sources);
-      downloadPdfBytes(mergedBytes, `Perfis_Descritivos_${orderedIds.length}.pdf`);
+      downloadPdfBytes(mergedBytes, `${perfisSoLitologia ? "Descricoes_Litologicas" : "Perfis_Descritivos"}_${orderedIds.length}.pdf`);
     } catch (err) {
       alert("Erro ao gerar os PDFs. Verifique o console.");
       console.error(err);
@@ -288,10 +289,10 @@ export default function ProjetoPage() {
         const { data: solo } = await supabase.from("soil_descriptions").select("*").eq("id", p.id).single();
         if (!solo) continue;
         const mergedLayers = mergeLayersWithVocReadings(solo.layers || [], solo.voc_readings || [], solo.profundidade_total);
-        const pdf = await buildSoilProfilePdf({ data: solo, layers: mergedLayers, vocReadings: solo.voc_readings || [] });
-        arquivos.push({ nome: `Perfil_${p.nome_sondagem || p.nomenclatura_poco || p.id}`, fonte: pdf });
+        const pdf = await buildSoilProfilePdf({ data: solo, layers: mergedLayers, vocReadings: solo.voc_readings || [], somenteLitologia: perfisSoLitologia });
+        arquivos.push({ nome: `${perfisSoLitologia ? "Descricao_Litologica" : "Perfil"}_${p.nome_sondagem || p.nomenclatura_poco || p.id}`, fonte: pdf });
       }
-      await baixarPdfsComoZip(arquivos, `Perfis_Descritivos_${arquivos.length}.zip`);
+      await baixarPdfsComoZip(arquivos, `${perfisSoLitologia ? "Descricoes_Litologicas" : "Perfis_Descritivos"}_${arquivos.length}.zip`);
     } catch (err) {
       alert("Erro ao gerar o zip. Verifique o console.");
       console.error(err);
@@ -542,6 +543,12 @@ export default function ProjetoPage() {
                     onDownloadZip={baixarPerfisSelecionadosZip}
                     onCancel={() => { setSelectModePerfil(false); setSelectedPerfis(new Set()); }}
                   />
+                )}
+                {selectModePerfil && (
+                  <label className="flex items-center gap-2 text-xs font-bold cursor-pointer" style={{ color: "var(--vinho)" }}>
+                    <input type="checkbox" checked={perfisSoLitologia} onChange={(e) => setPerfisSoLitologia(e.target.checked)} />
+                    Somente descrição litológica
+                  </label>
                 )}
                 {!selectModePerfil && (
                   <button onClick={() => router.push(`/projetos/${projectId}/mapa`)} className="gs-btn">Mapa geral</button>

@@ -166,15 +166,15 @@ export default function SoloDetailPage() {
   // Geração do HTML/textura/canvas/PDF do perfil de solo foi extraída para
   // lib/pdf/soil-profile.ts (buildSoilProfilePdf) — mesma lógica, como
   // funções puras (data/layers passados por parâmetro em vez de closure).
-  async function gerarPDF() {
+  async function gerarPDF(somenteLitologia = false) {
     if (!data) return;
     try {
       const mergedLayers = mergeLayersWithVocReadings(layers, vocReadings, data.profundidade_total);
-      const pdf = await buildSoilProfilePdf({ data, layers: mergedLayers, vocReadings });
+      const pdf = await buildSoilProfilePdf({ data, layers: mergedLayers, vocReadings, somenteLitologia });
       const nom   = data.nomenclatura_poco?.trim();
       const sond  = data.nome_sondagem?.trim();
       const ident = (nom && sond) ? `${nom}_${sond}` : nom || sond || "Sondagem";
-      pdf.save(`Perfil_${ident.replace(/[/\\:*?"<>|]/g, "-")}.pdf`);
+      pdf.save(`${somenteLitologia ? "Descricao_Litologica" : "Perfil"}_${ident.replace(/[/\\:*?"<>|]/g, "-")}.pdf`);
     } catch (error) {
       console.error(error);
       alert("Erro ao exportar PDF. Verifique o console.");
@@ -212,7 +212,10 @@ export default function SoloDetailPage() {
                   <Button onClick={startEditing} className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold px-6 h-12 backdrop-blur-sm">
                     Editar Perfil
                   </Button>
-                  <Button onClick={gerarPDF} className="bg-[#80b02d] hover:bg-[#6c9526] text-white font-bold px-8 h-12 shadow-lg">
+                  <Button onClick={() => gerarPDF(true)} className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold px-6 h-12 backdrop-blur-sm">
+                    PDF só litologia
+                  </Button>
+                  <Button onClick={() => gerarPDF(false)} className="bg-[#80b02d] hover:bg-[#6c9526] text-white font-bold px-8 h-12 shadow-lg">
                     Baixar PDF
                   </Button>
                 </>

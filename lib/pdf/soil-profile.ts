@@ -309,7 +309,10 @@ function soloStyleSlice(tipo: string, w: number, groupH: number, offsetY: number
 // @font-face precisa de URL absoluta e a captura espera document.fonts.ready.
 const FONT_BASE = `${typeof window !== "undefined" ? window.location.origin : ""}/fonts`;
 
-function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReadings: VocReading[] | undefined, logoBase64: string, rowScale: number = 1): string {
+// soLitologia: variante "somente descrição litológica" — mesmo layout, sem os dados de
+// instalação do poço (diâmetros, seção filtrante, pré-filtro) e sem o desenho construtivo.
+// Ficam só solo, data, nível d'água e a identificação da sondagem.
+function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReadings: VocReading[] | undefined, logoBase64: string, rowScale: number = 1, soLitologia: boolean = false): string {
   const TILE = buildTiles();
 
   const ESCALA     = 42 * rowScale;                 // px por metro (encolhe p/ caber em 1 página)
@@ -345,7 +348,7 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
   const filtroTopo    = parseFloat(String(data.secao_filtrante_topo));
   const filtroBase    = parseFloat(String(data.secao_filtrante_base));
   const nivelAgua     = parseFloat(String(data.nivel_agua));
-  const hasWell       = !isNaN(filtroTopo) || !isNaN(preFiltroTopo);
+  const hasWell       = !soLitologia && (!isNaN(filtroTopo) || !isNaN(preFiltroTopo));
   // Um pouco mais alto que o necessário só pro tubo, pra sobrar espaço pro
   // ícone do sensor/cabeçote desenhado no topo do poço.
   const TOP_OFFSET    = hasWell ? Math.max(20, 40 * rowScale) : 0;
@@ -706,8 +709,8 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
     <div class="top-l">
       ${logoBase64 ? `<img src="${logoBase64}" style="max-width:118px;max-height:44px;object-fit:contain;" />` : `<span style="font-size:14px;font-weight:700;color:#391e2a;">GreenSoil</span>`}
       <div>
-        <div class="kicker">Ficha descritiva de solo</div>
-        <div class="top-title">Perfil técnico e descritivo de sondagem</div>
+        <div class="kicker">${soLitologia ? "Descrição litológica" : "Ficha descritiva de solo"}</div>
+        <div class="top-title">${soLitologia ? "Perfil descritivo de sondagem" : "Perfil técnico e descritivo de sondagem"}</div>
       </div>
     </div>
     <div class="top-r">
@@ -723,13 +726,13 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
       ${mrow("Método de sondagem", data.tipo_sondagem || "—", { strong: true })}
       ${mrow("Data", data.data || "—")}
       ${mrow("Elaborado por", data.elaborado_por?.trim() || "GreenSoil do Brasil")}
-      ${mrow("Ø Instalação / Sondagem", `${data.diametro_poco || "—"} / ${data.diametro_sondagem || "—"}`)}
+      ${soLitologia ? mrow("Fase livre", data.fase_livre ? "Sim" : "Não", data.fase_livre ? { strong: true, color: "#c0392b" } : undefined) : mrow("Ø Instalação / Sondagem", `${data.diametro_poco || "—"} / ${data.diametro_sondagem || "—"}`)}
     </div>
     <div class="m-col">
       ${mrow("Profundidade total", data.profundidade_total ? fmt2(data.profundidade_total) + " m" : "—", { strong: true })}
       ${mrow("Nível d'água (NA)", data.nivel_agua ? fmt2(data.nivel_agua) + " m" : "—", { strong: true })}
-      ${mrow("Seção filtrante", (!isNaN(filtroTopo) && !isNaN(filtroBase)) ? `${fmt2(filtroTopo)} a ${fmt2(filtroBase)} m` : "—", { strong: true })}
-      ${mrow("Fase livre", data.fase_livre ? "Sim" : "Não", data.fase_livre ? { strong: true, color: "#c0392b" } : undefined)}
+      ${soLitologia ? "" : mrow("Seção filtrante", (!isNaN(filtroTopo) && !isNaN(filtroBase)) ? `${fmt2(filtroTopo)} a ${fmt2(filtroBase)} m` : "—", { strong: true })}
+      ${soLitologia ? "" : mrow("Fase livre", data.fase_livre ? "Sim" : "Não", data.fase_livre ? { strong: true, color: "#c0392b" } : undefined)}
     </div>
     <div class="m-col">
       ${mrow("Cota / Altitude", data.cota ? fmt2(data.cota) + " m" : "—")}
@@ -742,7 +745,7 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
   <div class="ptbl">
     <div class="ptbl-head">
       <div class="ptbl-hcell" style="width:${C_PROF}px;">Prof.<br/>(m)</div>
-      <div class="ptbl-hcell" style="width:${C_PERF}px;">Perfil Geológico<br/>e Construtivo</div>
+      <div class="ptbl-hcell" style="width:${C_PERF}px;">${soLitologia ? "Perfil<br/>Geológico" : "Perfil Geológico<br/>e Construtivo"}</div>
       <div class="ptbl-hcell" style="width:${C_VOC}px;">Leitura PID<br/>(ppm)</div>
       <div class="ptbl-hcell" style="flex:1;">Descrição Litológica</div>
     </div>
@@ -843,7 +846,7 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
     </div>
     <div class="footer-r">
       ${ident}<br>
-      Perfil Técnico de Sondagem
+      ${soLitologia ? "Descrição Litológica" : "Perfil Técnico de Sondagem"}
     </div>
   </div>
 
@@ -917,8 +920,8 @@ async function renderProfileToCanvas(html: string) {
   return { canvas, contentH, ptblBodyH, safeBreaksPx };
 }
 
-export async function buildSoilProfilePdf(input: { data: SoilDescription; layers: SoilLayer[]; vocReadings?: VocReading[] }): Promise<jsPDF> {
-  const { data, layers, vocReadings } = input;
+export async function buildSoilProfilePdf(input: { data: SoilDescription; layers: SoilLayer[]; vocReadings?: VocReading[]; somenteLitologia?: boolean }): Promise<jsPDF> {
+  const { data, layers, vocReadings, somenteLitologia = false } = input;
 
   // 1. Busca a logo como base64 para embutir no HTML
   let logoB64 = "";
@@ -933,7 +936,7 @@ export async function buildSoilProfilePdf(input: { data: SoilDescription; layers
   const maxContentPx = (pageH / pageW) * 794 - 4;
 
   // 2. Gera o HTML e renderiza com a escala normal
-  let html   = buildProfileHTML(data, layers, vocReadings, logoB64);
+  let html   = buildProfileHTML(data, layers, vocReadings, logoB64, 1, somenteLitologia);
   let render = await renderProfileToCanvas(html);
 
   // 3. Se não couber numa página só, recalcula a escala das camadas para encolher e caber tudo
@@ -941,7 +944,7 @@ export async function buildSoilProfilePdf(input: { data: SoilDescription; layers
     const fixedH  = render.contentH - render.ptblBodyH;
     const targetH = Math.max(40, maxContentPx - fixedH);
     const factor  = Math.min(1, Math.max(0.15, targetH / render.ptblBodyH));
-    html   = buildProfileHTML(data, layers, vocReadings, logoB64, factor);
+    html   = buildProfileHTML(data, layers, vocReadings, logoB64, factor, somenteLitologia);
     render = await renderProfileToCanvas(html);
   }
 
