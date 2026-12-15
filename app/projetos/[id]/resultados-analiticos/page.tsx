@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { compararTexto } from "@/lib/ordenar";
 import AdminShell from "@/components/layout/AdminShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -111,7 +112,7 @@ export default function ResultadosAnaliticosPage() {
     (solos || []).forEach((s: any) => {
       nomePorPoco.set(s.id, (s.nomenclatura_poco || s.nome_sondagem || "Sem identificação").trim() || "Sem identificação");
     });
-    setPocos((solos || []).map((s: any) => ({ id: s.id, nomenclatura: nomePorPoco.get(s.id)! })).sort((a, b) => a.nomenclatura.localeCompare(b.nomenclatura)));
+    setPocos((solos || []).map((s: any) => ({ id: s.id, nomenclatura: nomePorPoco.get(s.id)! })).sort((a, b) => compararTexto(a.nomenclatura, b.nomenclatura)));
 
     const grupos = new Map<string, Lancamento>();
     (resultados || []).forEach((r: any) => {

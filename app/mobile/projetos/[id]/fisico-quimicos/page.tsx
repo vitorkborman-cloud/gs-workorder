@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../../lib/supabase";
+import { ordenarPorDataDesc } from "../../../../../lib/ordenar";
 import MobileShell from "../../../../../components/layout/MobileShell";
 import { useToast } from "@/components/Toast";
 
@@ -36,7 +37,7 @@ export default function FisicoQuimicosListPage() {
       .eq("project_id", projectId)
       .order("created_at", { ascending: false });
 
-    if (data) setRecords(data);
+    if (data) setRecords(ordenarPorDataDesc(data));
     setLoading(false);
   }
 

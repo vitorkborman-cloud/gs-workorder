@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import type { jsPDF } from "jspdf";
 import { supabase } from "../../../lib/supabase";
+import { ordenarPerfis, ordenarPorDataDesc } from "../../../lib/ordenar";
 import AdminShell from "../../../components/layout/AdminShell";
 import { isMobileDevice } from "../../../lib/isMobile";
 import { RdoStatusBadge } from "../../../components/rdo/RdoStatusBadge";
@@ -146,8 +147,8 @@ export default function ProjetoPage() {
     supabase.from("projects").select("name").eq("id", projectId).single().then(({ data: pj }) => { if (pj) setProjectName(pj.name); });
     if (wo) setWorkOrders(wo);
     if (docsData) setDocs(docsData);
-    if (sd) setPerfis(sd);
-    if (rdoData) setRdos(rdoData);
+    if (sd) setPerfis(ordenarPerfis(sd));
+    if (rdoData) setRdos(ordenarPorDataDesc(rdoData));
     if (telData) setTelemetryDevices(telData);
     if (fqData) {
       const grouped = fqData.reduce((acc: any, curr: any) => { acc[curr.data] = (acc[curr.data] || 0) + 1; return acc; }, {});

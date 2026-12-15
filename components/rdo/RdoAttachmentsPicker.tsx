@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { ordenarPerfis, ordenarPorDataDesc } from "@/lib/ordenar";
 
 export type PdfAttachment = { tipo: "soil_description" | "water_sampling"; id: string; ordem: number };
 
@@ -30,10 +31,10 @@ export function RdoAttachmentsPicker({
       supabase.from("water_samplings").select("id, data, poco").eq("project_id", projectId).eq("finalized", true),
     ]);
     if (solos) {
-      setSoilOptions(solos.map((s: any) => ({ id: s.id, label: s.nomenclatura_poco || s.nome_sondagem || "Perfil sem identificação" })));
+      setSoilOptions(ordenarPerfis(solos as any[]).map((s: any) => ({ id: s.id, label: s.nomenclatura_poco || s.nome_sondagem || "Perfil sem identificação" })));
     }
     if (aguas) {
-      setWaterOptions(aguas.map((a: any) => ({ id: a.id, label: `${a.poco || "Poço"} — ${a.data || "sem data"}` })));
+      setWaterOptions(ordenarPorDataDesc(aguas as any[]).map((a: any) => ({ id: a.id, label: `${a.poco || "Poço"} — ${a.data || "sem data"}` })));
     }
     setLoading(false);
   }

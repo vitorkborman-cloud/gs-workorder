@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { ordenarPorDataDesc } from "@/lib/ordenar";
 import MobileShell from "@/components/layout/MobileShell";
 import { RdoStatusBadge } from "@/components/rdo/RdoStatusBadge";
 
@@ -44,7 +45,7 @@ export default function MobileRdoList() {
         ...r,
         status: r.status || (r.draft ? "rascunho" : "finalizado"),
       }));
-      setRdos(normalized.filter((r: any) => r.status !== "finalizado"));
+      setRdos(ordenarPorDataDesc(normalized.filter((r: any) => r.status !== "finalizado")));
     }
     setLoading(false);
   }
