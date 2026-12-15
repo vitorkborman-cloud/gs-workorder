@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../../lib/supabase";
 import { ordenarPerfis } from "../../../../../lib/ordenar";
+import { subslabVazio } from "../../../../../lib/subslab";
 import MobileShell from "../../../../../components/layout/MobileShell";
 
 type SoloRecord = {
@@ -14,6 +15,7 @@ type SoloRecord = {
   data: string;
   finalized: boolean;
   created_at: string;
+  tipo_registro?: string | null;
 };
 
 export default function SoloListPage() {
@@ -30,17 +32,27 @@ export default function SoloListPage() {
 
   async function load() {
     setLoading(true);
-    const { data } = await supabase
+    let data: any[] | null = null;
+    const r1 = await supabase
       .from("soil_descriptions")
-      .select("id, nomenclatura_poco, nome_sondagem, data, finalized, created_at")
+      .select("id, nomenclatura_poco, nome_sondagem, data, finalized, created_at, tipo_registro")
       .eq("project_id", projectId)
       .order("created_at", { ascending: false });
+    data = r1.data;
+    if (r1.error) {
+      // coluna tipo_registro ainda não existe (migração 0025 pendente): lista sem ela
+      ({ data } = await supabase
+        .from("soil_descriptions")
+        .select("id, nomenclatura_poco, nome_sondagem, data, finalized, created_at")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false }));
+    }
 
-    if (data) setRecords(ordenarPerfis(data));
+    if (data) setRecords(ordenarPerfis(data as SoloRecord[]));
     setLoading(false);
   }
 
-  async function createNew() {
+  async function createNew(subslab = false) {
     const { data: userData } = await supabase.auth.getUser();
     const { data, error } = await supabase
       .from("soil_descriptions")
@@ -66,6 +78,7 @@ export default function SoloListPage() {
         profundidade_total: "",
         layers: [],
         voc_readings: [],
+        ...(subslab ? { tipo_registro: "subslab", subslab: subslabVazio() } : {}),
       })
       .select("id")
       .single();
@@ -109,6 +122,7 @@ export default function SoloListPage() {
               <div>
                 <p className="font-semibold text-[15px] text-[#391e2a]">
                   {r.nomenclatura_poco || r.nome_sondagem || "Sem identificação"}
+                  {r.tipo_registro === "subslab" && <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wider text-[#5f8a1e] bg-[#80b02d]/15 px-2 py-0.5 rounded-md">Sub-slab</span>}
                 </p>
                 <p className="text-xs text-gray-400 mt-1">
                   {r.data ? r.data : "Data não preenchida"} · Toque para abrir
@@ -128,7 +142,16 @@ export default function SoloListPage() {
         ))}
 
         <button
-          onClick={createNew}
+          onClick={() => createNew(true)}
+          className="w-full bg-white hover:bg-gray-50 text-[#391e2a] py-4 rounded-2xl border-2 border-dashed border-gray-200 text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition mt-2"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+          </svg>
+          Novo ponto Sub-slab
+        </button>
+        <button
+          onClick={() => createNew(false)}
           className="w-full bg-white hover:bg-gray-50 text-[#391e2a] py-4 rounded-2xl border-2 border-dashed border-gray-200 text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition mt-2"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

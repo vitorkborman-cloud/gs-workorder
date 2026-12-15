@@ -24,7 +24,7 @@ não sobe a cada atualização de conteúdo.
 | RDO v3 (atividades, leituras HMI, checklist, SHEQ) | 151 | V 04 | `lib/pdf/rdo-v3.ts` |
 | Ficha de Amostragem (PDF)         | 152     | V 00          | `app/projetos/[id]/fisico-quimicos/page.tsx` (`gerarPDFGeral`) |
 | Excel de Amostragem               | 153     | V 00          | `app/projetos/[id]/fisico-quimicos/page.tsx` (`gerarExcelGeral`) |
-| Ficha Descritiva de Solo          | 154     | V 04          | `lib/pdf/soil-profile.ts` |
+| Ficha Descritiva de Solo          | 154     | V 05          | `lib/pdf/soil-profile.ts` |
 | Mapa Geral do Site                | 155     | V 01          | `lib/pdf/mapa-geral.ts` |
 
 (Work Orders mantém a numeração anterior, SHEQ n° 001 — fora do escopo desta
@@ -160,3 +160,15 @@ litológica", coluna "Perfil Geológico" e rodapé "Descrição Litológica". Me
 número SHEQ (154); a versão V04 vale para as duas variantes. Disponível no
 botão "PDF só litologia" do perfil e na opção "Somente descrição litológica" da
 seleção em lote da lista de Perfis Descritivos do projeto.
+
+### 2026-12-15 — Ficha Descritiva de Solo: perfil de ponto sub-slab (V04 → V05)
+Novo tipo de perfil (`tipo_registro = 'subslab'`, migração 0025) para pontos de
+amostragem de vapores sob a laje com Vapor Pin, gerado por `buildSubslabHTML` em
+`lib/pdf/soil-profile.ts`. Mesmo cabeçalho, bloco de metadados e rodapé da ficha
+de solo; profundidades em centímetros. O desenho mostra o piso e o aterro (com a
+textura de cada material), o furo de cada broca com largura proporcional ao
+diâmetro (ex.: Ø 38 mm na laje e Ø 16 mm no aterro), o Vapor Pin com a tampa de
+proteção e o pré-filtro de areia no furo de menor diâmetro, com rótulos de
+profundidade e diâmetro à direita. Um mesmo perfil pode listar vários pontos com a
+mesma construção (ex.: SS-01, SS-02, SS-03). Mesmo número SHEQ (154); a versão
+V05 vale para as duas variantes (poço e sub-slab).

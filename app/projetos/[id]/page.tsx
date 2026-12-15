@@ -18,7 +18,7 @@ import { downloadPdfBytes } from "../../../lib/pdf/download";
 import { baixarPdfsComoZip } from "../../../lib/pdf/zip";
 
 type WorkOrder = { id: string; title: string; finalized: boolean; created_at: string; };
-type Perfil = { id: string; nome_sondagem: string; nomenclatura_poco: string; created_at: string; };
+type Perfil = { id: string; nome_sondagem: string; nomenclatura_poco: string; created_at: string; tipo_registro?: string | null; };
 type RDO = { id: string; data: string; created_at: string; status?: string; draft?: boolean; scheduled_date?: string | null; };
 type CampanhaFQ = { data: string; quantidade: number; };
 type CampanhaAnalitica = { chave: string; quantidadePocos: number; quantidadeResultados: number };
@@ -136,7 +136,7 @@ export default function ProjetoPage() {
   async function load() {
     const [{ data: wo }, { data: sd }, { data: rdoData }, { data: fqData }, { data: docsData }, { data: telData }, { data: analiticosData }] = await Promise.all([
       supabase.from("work_orders").select("*").eq("project_id", projectId).order("created_at", { ascending: false }),
-      supabase.from("soil_descriptions").select("id, nome_sondagem, nomenclatura_poco, created_at").eq("project_id", projectId).eq("finalized", true).order("created_at", { ascending: false }),
+      supabase.from("soil_descriptions").select("id, nome_sondagem, nomenclatura_poco, created_at, tipo_registro").eq("project_id", projectId).eq("finalized", true).order("created_at", { ascending: false }),
       supabase.from("rdo_reports").select("id, data, created_at, status, draft, scheduled_date").eq("project_id", projectId).order("created_at", { ascending: false }),
       supabase.from("water_samplings").select("id, data").eq("project_id", projectId).eq("finalized", true),
       supabase.from("project_documents").select("*").eq("project_id", projectId).order("created_at", { ascending: false }),
@@ -148,6 +148,11 @@ export default function ProjetoPage() {
     if (wo) setWorkOrders(wo);
     if (docsData) setDocs(docsData);
     if (sd) setPerfis(ordenarPerfis(sd));
+    else {
+      // coluna tipo_registro ainda não existe (migração 0025 pendente): recarrega sem ela
+      const { data: sd2 } = await supabase.from("soil_descriptions").select("id, nome_sondagem, nomenclatura_poco, created_at").eq("project_id", projectId).eq("finalized", true);
+      if (sd2) setPerfis(ordenarPerfis(sd2 as Perfil[]));
+    }
     if (rdoData) setRdos(ordenarPorDataDesc(rdoData));
     if (telData) setTelemetryDevices(telData);
     if (fqData) {
@@ -573,7 +578,7 @@ export default function ProjetoPage() {
                       </label>
                     )}
                     <ItemCard
-                      kicker="Perfil"
+                      kicker={pf.tipo_registro === "subslab" ? "Sub-slab" : "Perfil"}
                       title={pf.nomenclatura_poco || pf.nome_sondagem || "Sem identificação"}
                       meta={new Date(pf.created_at).toLocaleDateString("pt-BR")}
                       selected={selected}

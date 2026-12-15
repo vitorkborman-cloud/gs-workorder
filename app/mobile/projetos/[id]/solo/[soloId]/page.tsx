@@ -6,6 +6,7 @@ import { supabase } from "../../../../../../lib/supabase";
 import MobileShell from "../../../../../../components/layout/MobileShell";
 import { useToast } from "../../../../../../components/Toast";
 import { CoordinatePickerModal } from "../../../../../../components/geo/CoordinatePickerModal";
+import SubslabForm from "../../../../../../components/solo/SubslabForm";
 
 const Icons = {
   Clipboard: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>,
@@ -60,7 +61,33 @@ const emptyForm: FormData = {
   utm_zona: "", cota: "", profundidade_total: "", fase_livre: false,
 };
 
-export default function SoloFormPage() {
+// Despacha pelo tipo do registro: perfil de poço (formulário abaixo) ou ponto sub-slab.
+export default function SoloFormRouter() {
+  const params = useParams();
+  const projectId = params.id as string;
+  const soloId = params.soloId as string;
+  const [tipo, setTipo] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Se a coluna ainda não existe (migração 0025 não aplicada), cai no formulário de poço.
+    supabase.from("soil_descriptions").select("tipo_registro").eq("id", soloId).single()
+      .then(({ data }) => setTipo(data?.tipo_registro ?? "poco"));
+  }, [soloId]);
+
+  if (tipo === null) return (
+    <MobileShell title="Carregando..." backHref={`/mobile/projetos/${projectId}/solo`}>
+      <div className="p-10 text-center text-gray-400 animate-pulse">Carregando dados...</div>
+    </MobileShell>
+  );
+  if (tipo === "subslab") return (
+    <MobileShell title="Perfil sub-slab" subtitle="Ponto sob a laje (Vapor Pin)" backHref={`/mobile/projetos/${projectId}/solo`}>
+      <SubslabForm soloId={soloId} projectId={projectId} variant="mobile" voltarHref={`/mobile/projetos/${projectId}/solo`} />
+    </MobileShell>
+  );
+  return <SoloFormPage />;
+}
+
+function SoloFormPage() {
   const params = useParams();
   const router = useRouter();
   const projectId = params.id as string;

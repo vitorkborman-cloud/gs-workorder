@@ -7,6 +7,7 @@ import AdminShell from "../../../../../components/layout/AdminShell";
 import { Button } from "../../../../../components/ui/button";
 import { buildSoilProfilePdf, mergeLayersWithVocReadings } from "../../../../../lib/pdf/soil-profile";
 import { CoordinatePickerModal } from "../../../../../components/geo/CoordinatePickerModal";
+import SubslabForm from "../../../../../components/solo/SubslabForm";
 
 type Layer = {
   de: string;
@@ -41,7 +42,42 @@ const tiposSolo = [
   "Silte arenoso", "Silte muito arenoso"
 ];
 
-export default function SoloDetailPage() {
+// Despacha pelo tipo do registro: perfil de poço (tela abaixo) ou ponto sub-slab.
+export default function SoloDetailRouter() {
+  const params = useParams();
+  const soloId = params.soloId as string;
+  const projectId = params.id as string;
+  const [tipo, setTipo] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Se a coluna ainda não existe (migração 0025 não aplicada), cai na tela de poço.
+    supabase.from("soil_descriptions").select("tipo_registro").eq("id", soloId).single()
+      .then(({ data }) => setTipo(data?.tipo_registro ?? "poco"));
+  }, [soloId]);
+
+  if (tipo === null) return <AdminShell><p className="p-10 text-center text-gray-500">Carregando...</p></AdminShell>;
+  if (tipo === "subslab") return (
+    <AdminShell>
+      <div className="bg-gray-50 min-h-screen pb-12">
+        <div className="bg-[#391e2a] text-white px-10 py-8 shadow-md">
+          <div className="max-w-6xl mx-auto flex justify-between items-center">
+            <div>
+              <h1 className="text-3xl font-bold">Perfil sub-slab</h1>
+              <p className="opacity-80 mt-1">Ponto de amostragem sob a laje (Vapor Pin)</p>
+            </div>
+            <a href={`/projetos/${projectId}`} className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold px-6 h-12 rounded-md inline-flex items-center">Voltar ao projeto</a>
+          </div>
+        </div>
+        <div className="max-w-6xl mx-auto mt-10 px-6">
+          <SubslabForm soloId={soloId} projectId={projectId} variant="desktop" voltarHref={`/projetos/${projectId}`} />
+        </div>
+      </div>
+    </AdminShell>
+  );
+  return <SoloDetailPage />;
+}
+
+function SoloDetailPage() {
   const params = useParams();
   const soloId = params.soloId as string;
 

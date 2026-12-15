@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { DOC_CONTROL } from "./doc-control";
+import { subslabDoRegistro, ehSubslab, type SubslabData } from "../subslab";
 
 // Extraído de app/projetos/[id]/solo/[soloId]/page.tsx (etapa 1 da reestruturação RDO/WO):
 // mesma lógica de geração do perfil de solo, só que como funções puras (recebem
@@ -98,6 +99,8 @@ export type SoilDescription = {
   data?: string;
   fase_livre?: boolean;
   elaborado_por?: string | null;
+  tipo_registro?: string | null;
+  subslab?: SubslabData | null;
 };
 
 async function fetchLogoBase64(src: string): Promise<string> {
@@ -855,6 +858,215 @@ function buildProfileHTML(data: SoilDescription, layers: SoilLayer[], vocReading
 </html>`;
 }
 
+/* ================= SUB-SLAB (Vapor Pin sob a laje) ================= */
+
+// Perfil de ponto sub-slab: profundidades em CENTÍMETROS. Mesmo cabeçalho/rodapé da ficha de
+// solo; o desenho mostra o piso, o aterro, o furo de cada broca (largura proporcional ao
+// diâmetro), o Vapor Pin com a tampa de proteção e o pré-filtro de areia.
+function buildSubslabHTML(data: SoilDescription, layers: SoilLayer[], logoBase64: string): string {
+  const TILE = buildTiles();
+  const PAGE_W = 794, PAD = 30;
+  const sub = subslabDoRegistro(data.subslab);
+  const num = (v: any) => parseFloat(String(v ?? "").replace(",", "."));
+
+  const camadas = layers
+    .map((l) => ({ ...l, deN: num(l.de), ateN: num(l.ate) }))
+    .filter((l) => !isNaN(l.deN) && !isNaN(l.ateN) && l.ateN > l.deN)
+    .sort((a, b) => a.deN - b.deN);
+  const furos = sub.furos
+    .map((f) => ({ d: num(f.diametro_mm), de: num(f.de_cm), ate: num(f.ate_cm) }))
+    .filter((f) => !isNaN(f.d) && f.d > 0 && !isNaN(f.de) && !isNaN(f.ate) && f.ate > f.de)
+    .sort((a, b) => a.de - b.de);
+
+  const totalInformado = num(data.profundidade_total);
+  const total = Math.max(
+    isNaN(totalInformado) ? 0 : totalInformado,
+    ...camadas.map((c) => c.ateN),
+    ...furos.map((f) => f.ate),
+    10,
+  );
+  const S = Math.min(8, 500 / total);            // px por cm
+  const H = total * S;                            // altura do desenho
+  const AXIS_W = 46, DRAW_W = 240, BW = 200, BX = 20, CX = BX + BW / 2;
+  const LABEL_X = AXIS_W + DRAW_W + 6;
+  const LABEL_W = PAGE_W - PAD * 2 - LABEL_X;
+  const TOP_PAD = 26;                             // espaço p/ tampa acima do piso
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
+  const capitaliza = (t: string): string => { const x = (t || "").trim(); return x ? x.charAt(0).toUpperCase() + x.slice(1) : x; };
+
+  const menorDiametro = furos.length ? Math.min(...furos.map((f) => f.d)) : 0;
+  const pxMm = 1.8;                                // largura do furo = diâmetro × 1,8 px
+
+  // ── desenho ──
+  let draw = "";
+  camadas.forEach((c, i) => {
+    const h = (c.ateN - c.deN) * S;
+    draw += `<div style="position:absolute;left:${BX}px;top:${c.deN * S}px;width:${BW}px;height:${h}px;border-bottom:0.5px solid #8f858b;${soloStyle(c.tipo, BW, h, i, TILE)}"></div>`;
+  });
+  furos.forEach((f, i) => {
+    const w = f.d * pxMm, h = (f.ate - f.de) * S;
+    const areia = sub.prefiltro_areia && f.d === menorDiametro;
+    const bg = areia
+      ? `background-color:#f6e7b4;background-image:url(${texAreia(w, h, 11 + i)});background-size:100% 100%;`
+      : "background-color:#f4f4f4;";
+    draw += `<div style="position:absolute;left:${CX - w / 2}px;top:${f.de * S}px;width:${w}px;height:${h}px;${bg}border-left:0.8px solid #6e6268;border-right:0.8px solid #6e6268;${f.de === 0 ? "border-top:0.8px solid #6e6268;" : ""}"></div>`;
+  });
+  const furoTopo = furos.find((f) => f.de === 0) || furos[0];
+  const pinCm = num(sub.vapor_pin_cm);
+  let pinTop = 0, pinH = 0;
+  if (furoTopo && !isNaN(pinCm) && pinCm > 0) {
+    pinH = pinCm * S; pinTop = furoTopo.de * S + 2;
+    draw += `<div style="position:absolute;left:${CX - 5}px;top:${pinTop}px;width:10px;height:${pinH}px;background:#c98a51;border:0.8px solid #7a4a1f;border-radius:1px;z-index:3;"></div>`;
+    draw += `<div style="position:absolute;left:${CX - 11}px;top:${pinTop + 4}px;width:22px;height:7px;background:#4a4a4a;border-radius:1px;z-index:4;"></div>`;
+  }
+  if (sub.tampa && furoTopo) {
+    const w = furoTopo.d * pxMm + 16;
+    draw += `<div style="position:absolute;left:${CX - w / 2}px;top:-6px;width:${w}px;height:6px;background:#2e2a2c;border-radius:2px 2px 0 0;z-index:5;"></div>`;
+  }
+
+  // ── eixo de profundidade ──
+  const ticks = Array.from(new Set([0, ...camadas.map((c) => c.deN), ...camadas.map((c) => c.ateN)])).sort((a, b) => a - b);
+  let axis = "";
+  ticks.forEach((t, i) => {
+    const y = t * S;
+    const last = i === ticks.length - 1;
+    axis += `<div style="position:absolute;right:6px;top:${y}px;transform:translateY(${i === 0 ? "-2px" : last ? "-100%" : "-50%"});font-size:9px;font-weight:500;color:#6e6268;white-space:nowrap;">${fmt(t)}${last ? " cm" : ""}</div>`;
+  });
+
+  // ── rótulos à direita (com anti-colisão vertical) ──
+  type Rot = { y: number; yAnc: number; html: string };
+  const rots: Rot[] = [];
+  const add = (yAnc: number, titulo: string, sub2?: string, forte = true) => {
+    rots.push({ y: yAnc, yAnc, html: `<div style="font-size:${forte ? 11 : 9.5}px;font-weight:${forte ? 700 : 500};color:${forte ? "#391e2a" : "#6e6268"};line-height:1.15;">${titulo}</div>${sub2 ? `<div style="font-size:9px;color:#6e6268;line-height:1.2;margin-top:1px;">${sub2}</div>` : ""}` });
+  };
+  if (sub.tampa && furoTopo) add(-3, "Tampa de proteção", undefined, false);
+  if (pinH > 0) add(pinTop + pinH / 2, `Vapor Pin (${fmt(pinCm)} cm)`);
+  camadas.forEach((c) => {
+    const top = c.deN * S;
+    add(top + Math.min(36, ((c.ateN - c.deN) * S) / 2), capitaliza(c.tipo || "Material"), `${fmt(c.deN)} – ${fmt(c.ateN)} cm${c.coloracao ? ` · ${c.coloracao}` : ""}`);
+  });
+  furos.forEach((f) => {
+    const mid = (f.de + f.ate) / 2 * S;
+    const areia = sub.prefiltro_areia && f.d === menorDiametro;
+    add(Math.max(mid, f.ate * S - 22), `Furo Ø ${fmt(f.d)} mm`, `${fmt(f.de)} – ${fmt(f.ate)} cm${areia ? " · pré-filtro de areia" : ""}`);
+  });
+  const MIN_GAP = 30;
+  rots.sort((a, b) => a.yAnc - b.yAnc);
+  let cursor = -Infinity;
+  rots.forEach((r) => { r.y = Math.max(r.yAnc, cursor); cursor = r.y + MIN_GAP; });
+  let labels = "";
+  rots.forEach((r) => {
+    const xFim = BX + BW + 4;
+    labels += `<div style="position:absolute;left:${xFim}px;top:${r.yAnc}px;width:${DRAW_W + 6 - xFim}px;border-top:0.5px dashed #b9afb4;"></div>`;
+    labels += `<div style="position:absolute;left:${AXIS_W + DRAW_W + 6}px;top:${r.y}px;width:${LABEL_W}px;transform:translateY(-6px);">${r.html}</div>`;
+  });
+  const lastLabelY = rots.length ? rots[rots.length - 1].y + 26 : 0;
+  const areaH = Math.max(H, lastLabelY) + TOP_PAD + 14;
+
+  // ── legenda ──
+  const uniqueTypes = [...new Set(camadas.map((l) => l.tipo).filter(Boolean))];
+  const legendItems = uniqueTypes.map((tipo, idx) => {
+    const st = soloStyle(tipo, 26, 16, idx, TILE);
+    return `<div style="position:relative;height:24px;white-space:nowrap;">
+      <span style="position:absolute;left:0;top:4px;width:26px;height:16px;border:0.5px solid #8f858b;border-radius:3px;${st}"></span>
+      <span style="position:absolute;left:35px;right:0;top:-2px;line-height:24px;font-size:9px;font-weight:500;color:#2e2a2c;">${capitaliza(tipo)}</span>
+    </div>`;
+  }).join("");
+
+  const ident = (data.nomenclatura_poco || "").trim() || (data.nome_sondagem || "").trim() || "—";
+  const idSize = ident.length > 26 ? 14 : ident.length > 14 ? 19 : 28;
+  const mrow = (label: string, val: string, strong = false) => `
+    <div class="m-row"><span class="m-lbl">${label}</span><span class="m-val${strong ? " k" : ""}">${val || "—"}</span></div>`;
+  const fmt2 = (v: any) => { const n = num(v); return isNaN(n) ? "—" : n.toFixed(2); };
+  const now = new Date().toLocaleString("pt-BR");
+  const obs = (sub.observacoes || "").trim();
+
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face { font-family: 'Red Hat Text'; font-weight: 400; src: url(${FONT_BASE}/RedHatText-Regular.ttf) format('truetype'); }
+  @font-face { font-family: 'Red Hat Text'; font-weight: 500; src: url(${FONT_BASE}/RedHatText-Medium.ttf) format('truetype'); }
+  @font-face { font-family: 'Red Hat Text'; font-weight: 700; src: url(${FONT_BASE}/RedHatText-Bold.ttf) format('truetype'); }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: ${PAGE_W}px; background: #fff; font-family: 'Red Hat Text', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #2e2a2c; }
+  .page { width: ${PAGE_W}px; padding: 30px ${PAD}px 22px; }
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; padding-bottom: 14px; border-bottom: 1px solid #e2dde0; margin-bottom: 14px; }
+  .top-l { display: flex; align-items: center; gap: 18px; min-width: 0; }
+  .kicker { font-size: 7.5px; font-weight: 700; letter-spacing: 2.4px; color: #80b02d; text-transform: uppercase; }
+  .top-title { font-weight: 700; font-size: 19px; line-height: 1.12; color: #391e2a; margin-top: 4px; }
+  .top-r { text-align: right; flex-shrink: 1; min-width: 0; max-width: 360px; }
+  .top-id { font-weight: 700; font-size: ${idSize}px; line-height: 1.1; color: #391e2a; margin-top: 4px; word-break: break-word; }
+  .top-sheq { font-size: 7.5px; color: #9c8e95; margin-top: 5px; }
+  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 28px; margin-bottom: 16px; }
+  .m-col { border-top: 0.5px solid #cfc7cb; }
+  .m-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 1px 5px; border-bottom: 0.5px solid #e2dde0; }
+  .m-lbl { font-size: 8px; color: #6e6268; white-space: nowrap; }
+  .m-val { font-size: 9.5px; font-weight: 500; color: #2e2a2c; text-align: right; }
+  .m-val.k { font-weight: 700; color: #391e2a; }
+  .sec-title { font-size: 7.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 2.4px; color: #80b02d; padding-bottom: 7px; border-bottom: 1px solid #e2dde0; }
+  .legend { margin-top: 14px; }
+  .legend-body { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 16px; padding-top: 9px; }
+  .footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #e2dde0; display: flex; justify-content: space-between; align-items: flex-start; }
+  .footer-l, .footer-r { font-size: 7px; color: #9c8e95; line-height: 1.6; }
+  .footer-r { text-align: right; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div class="top-l">
+      ${logoBase64 ? `<img src="${logoBase64}" style="max-width:118px;max-height:44px;object-fit:contain;" />` : `<span style="font-size:14px;font-weight:700;color:#391e2a;">GreenSoil</span>`}
+      <div>
+        <div class="kicker">Ficha descritiva de solo</div>
+        <div class="top-title">Perfil de ponto sub-slab</div>
+      </div>
+    </div>
+    <div class="top-r">
+      <div class="kicker">Ponto${ident.includes(",") ? "s" : ""} sub-slab</div>
+      <div class="top-id">${ident}</div>
+      <div class="top-sheq">SHEQ n° ${DOC_CONTROL.fichaSolo.sheq} &nbsp;·&nbsp; Versão V ${String(DOC_CONTROL.fichaSolo.versao).padStart(2, "0")}</div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <div class="m-col">
+      ${mrow("Data", data.data || "—", true)}
+      ${mrow("Elaborado por", data.elaborado_por?.trim() || "GreenSoil do Brasil")}
+      ${mrow("Local / edificação", sub.local)}
+    </div>
+    <div class="m-col">
+      ${mrow("Profundidade total", `${fmt(total)} cm`, true)}
+      ${mrow("Vapor Pin", !isNaN(pinCm) && pinCm > 0 ? `${fmt(pinCm)} cm` : "—")}
+      ${mrow("Tampa de proteção", sub.tampa ? "Sim" : "Não")}
+    </div>
+    <div class="m-col">
+      ${mrow("Cota / Altitude", data.cota ? fmt2(data.cota) + " m" : "—")}
+      ${mrow("Coord. UTM (X / Y)", (data.coord_x || data.coord_y) ? `${data.coord_x || "—"} / ${data.coord_y || "—"}` : "—")}
+      ${mrow("Zona UTM", data.utm_zona || "—")}
+    </div>
+  </div>
+
+  <div class="sec-title">Perfil construtivo e descritivo (profundidades em cm)</div>
+  <div style="position:relative;height:${areaH}px;">
+    <div style="position:absolute;left:0;top:${TOP_PAD}px;width:${AXIS_W}px;height:${H}px;">${axis}</div>
+    <div style="position:absolute;left:${AXIS_W}px;top:${TOP_PAD}px;width:${DRAW_W + 6}px;height:${H}px;">${draw}${labels}</div>
+  </div>
+
+  ${obs ? `<div class="legend"><div class="sec-title">Observações</div><div style="font-size:9.5px;color:#2e2a2c;line-height:1.5;padding-top:8px;white-space:pre-wrap;">${obs.replace(/</g, "&lt;")}</div></div>` : ""}
+
+  ${uniqueTypes.length ? `<div class="legend"><div class="sec-title">Legenda — materiais identificados</div><div class="legend-body">${legendItems}</div></div>` : ""}
+
+  <div class="footer">
+    <div class="footer-l">GreenSoil do Brasil LTDA &nbsp;·&nbsp; CNPJ: 29.088.151/0001-25<br>Documento gerado eletronicamente em ${now}</div>
+    <div class="footer-r">${ident}<br>Perfil de ponto sub-slab</div>
+  </div>
+</div>
+</body>
+</html>`;
+}
+
 /* ================= CANVAS/PDF ================= */
 
 // Renderiza o HTML do perfil num iframe oculto, mede o conteúdo e captura com html2canvas.
@@ -936,11 +1148,12 @@ export async function buildSoilProfilePdf(input: { data: SoilDescription; layers
   const maxContentPx = (pageH / pageW) * 794 - 4;
 
   // 2. Gera o HTML e renderiza com a escala normal
-  let html   = buildProfileHTML(data, layers, vocReadings, logoB64, 1, somenteLitologia);
+  const subslab = ehSubslab(data);
+  let html   = subslab ? buildSubslabHTML(data, layers, logoB64) : buildProfileHTML(data, layers, vocReadings, logoB64, 1, somenteLitologia);
   let render = await renderProfileToCanvas(html);
 
   // 3. Se não couber numa página só, recalcula a escala das camadas para encolher e caber tudo
-  if (render.contentH > maxContentPx && render.ptblBodyH > 0) {
+  if (!subslab && render.contentH > maxContentPx && render.ptblBodyH > 0) {
     const fixedH  = render.contentH - render.ptblBodyH;
     const targetH = Math.max(40, maxContentPx - fixedH);
     const factor  = Math.min(1, Math.max(0.15, targetH / render.ptblBodyH));
